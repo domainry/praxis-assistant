@@ -364,6 +364,28 @@ func (s *Store) PushDocumentByToken(rawToken, externalDocID, title, content stri
 	return s.UpsertDocument(tenantID, sourceID, externalDocID, title, content)
 }
 
+// DeleteDocumentByToken deletes a pushed document by external_doc_id using an active push credential (K03).
+func (s *Store) DeleteDocumentByToken(rawToken, externalDocID string) error {
+	var tenantID, sourceID, status string
+	err := s.db.QueryRow(`SELECT tenant_id, source_id, status FROM knowledge_push_credentials WHERE token_sha256 = ?`, sha256Hex(rawToken)).
+		Scan(&tenantID, &sourceID, &status)
+	if err != nil || status != "active" {
+		return ErrUnauthenticated
+	}
+	if strings.TrimSpace(externalDocID) == "" {
+		return ErrInvalid
+	}
+	res, err := s.db.Exec(`DELETE FROM knowledge_documents WHERE tenant_id = ? AND source_id = ? AND external_doc_id = ?`,
+		tenantID, sourceID, strings.TrimSpace(externalDocID))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) UpsertDocument(tenantID, sourceID, externalDocID, title, content string) (KnowledgeDocument, error) {
 	var spaceID string
 	if err := s.db.QueryRow(`SELECT space_id FROM knowledge_sources WHERE id = ? AND tenant_id = ? AND status = 'active'`, sourceID, tenantID).Scan(&spaceID); err != nil {

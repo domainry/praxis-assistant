@@ -738,6 +738,15 @@ func refreshMCPPluginHTTP(w http.ResponseWriter, r *http.Request, store *mcpPlug
 		if list[i].ID != id {
 			continue
 		}
+		// P06: Re-verify enterprise authorization & enabled state BEFORE contacting external MCP server!
+		if _, authErr := store.ResolveAuthorizedConnection(r.Context(), tenant, user, id, ""); authErr != nil {
+			httpresponse.WriteError(w, r, httpresponse.Failure{
+				Status:  http.StatusForbidden,
+				Code:    "praxis.plugins.refresh_forbidden",
+				Message: authErr.Error(),
+			})
+			return
+		}
 		tools, _, derr := discoverMCPTools(r.Context(), list[i].URL, list[i].AuthHeader)
 		if derr != nil {
 			list[i].Status = "error"

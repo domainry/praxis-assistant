@@ -139,16 +139,31 @@ func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
 		}),
 	))
 
-	// K03: External Enterprise API Push (authenticated by issued push token)
+	// K03: External Enterprise API Push (upsert or delete, authenticated by issued push token)
 	mux.HandleFunc("POST /v1/knowledge/push", func(w http.ResponseWriter, r *http.Request) {
 		token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 		var body struct {
+			Action        string `json:"action"` // upsert (default) | delete
 			ExternalDocID string `json:"external_doc_id"`
 			Title         string `json:"title"`
 			Content       string `json:"content"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+			return
+		}
+		if strings.EqualFold(strings.TrimSpace(body.Action), "delete") {
+			if err := kStore.DeleteDocumentByToken(token, body.ExternalDocID); err != nil {
+				status := http.StatusBadRequest
+				if errors.Is(err, knowledge.ErrUnauthenticated) {
+					status = http.StatusUnauthorized
+				} else if errors.Is(err, knowledge.ErrNotFound) {
+					status = http.StatusNotFound
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.push_delete_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, map[string]any{"deleted": body.ExternalDocID})
 			return
 		}
 		doc, err := kStore.PushDocumentByToken(token, body.ExternalDocID, body.Title, body.Content)
@@ -161,6 +176,22 @@ func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
 			return
 		}
 		httpresponse.WriteJSON(w, http.StatusOK, doc)
+	})
+
+	mux.HandleFunc("DELETE /v1/knowledge/push/{external_doc_id}", func(w http.ResponseWriter, r *http.Request) {
+		token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		extID := strings.TrimSpace(r.PathValue("external_doc_id"))
+		if err := kStore.DeleteDocumentByToken(token, extID); err != nil {
+			status := http.StatusBadRequest
+			if errors.Is(err, knowledge.ErrUnauthenticated) {
+				status = http.StatusUnauthorized
+			} else if errors.Is(err, knowledge.ErrNotFound) {
+				status = http.StatusNotFound
+			}
+			httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.push_delete_error", Message: err.Error()})
+			return
+		}
+		httpresponse.WriteJSON(w, http.StatusOK, map[string]any{"deleted": extID})
 	})
 
 	// K04: Permission-enforced search & document retrieval
