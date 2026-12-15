@@ -122,4 +122,65 @@ func TestK01ScanStatusAndK02RemoteACLRevocationSync(t *testing.T) {
 	if err != nil || len(goneHits) != 0 {
 		t.Fatalf("K02 expected disappeared Doc A to be removed, got hits=%+v err=%v", goneHits, err)
 	}
+
+	// K01 EXACT REPRO: Connector returns HTTP 200 {"status":"ok"} WITHOUT documents -> MUST fail and preserve existing Doc B!
+	badPayloadSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer badPayloadSrv.Close()
+	if stBad, err := store.SyncRemoteSource(context.Background(), "t1", src.ID, 512, 64, &HTTPRemoteSourceConnector{Endpoint: badPayloadSrv.URL}); err == nil || stBad.Status != "failed" {
+		t.Fatalf("K01 expected failed sync on missing documents field, got %+v err=%v", stBad, err)
+	}
+	stillThere, err := store.SearchDocuments("t1", "emp-b", "beta_only_public_note")
+	if err != nil || len(stillThere) != 1 {
+		t.Fatalf("K01 DATA LOSS: Doc B was wiped by malformed snapshot! hits=%+v err=%v", stillThere, err)
+	}
+
+	// K02 EXACT REPRO: AllowedUsers containing only whitespace ["   ", ""] MUST deny access even with source read permission!
+	_ = store.GrantSourcePermission("t1", src.ID, "emp-c", PermRead)
+	blankACLSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"documents":[{"external_doc_id":"fs-blank","title":"Blank ACL","content":"whitespace_acl_secret","allowed_users":["   ",""]}]}`))
+	}))
+	defer blankACLSrv.Close()
+	if _, err := store.SyncRemoteSource(context.Background(), "t1", src.ID, 512, 64, &HTTPRemoteSourceConnector{Endpoint: blankACLSrv.URL}); err != nil {
+		t.Fatal(err)
+	}
+	if blankHits, _ := store.SearchDocuments("t1", "emp-c", "whitespace_acl_secret"); len(blankHits) != 0 {
+		t.Fatalf("K02 PRIVILEGE ESCALATION: whitespace-only ACL allowed emp-c! hits=%+v", blankHits)
+	}
+
+	// K03 EXACT REPRO: Personal source MUST reject enterprise remote sync!
+	psp, err := store.CreateSpace(KnowledgeSpace{TenantID: "t1", OwnerUserID: "emp-a", Kind: SpaceKindPersonal, Name: "A Personal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	psrc, err := store.CreateSource(KnowledgeSource{TenantID: "t1", SpaceID: psp.ID, OwnerUserID: "emp-a", Kind: SourceKindPersonal, Name: "A Notes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SyncRemoteSource(context.Background(), "t1", psrc.ID, 512, 64, &HTTPRemoteSourceConnector{Endpoint: onlyBSrv.URL}); err != ErrForbidden {
+		t.Fatalf("K03 expected ErrForbidden syncing personal source, got %v", err)
+	}
+
+	// K05 EXACT REPRO: Stale suggestion (created on v1) MUST conflict after doc is updated to v2!
+	pdoc, err := store.UpsertDocument("t1", psrc.ID, "p-1", "Draft", "v1 content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sug, err := store.CreateSuggestion("t1", "emp-a", pdoc.ID, "v1 suggestion text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.UpdateDocumentWithReceipt("t1", "emp-a", "cmd-v2", pdoc.ID, "Draft", "v2 newer content", pdoc.Version); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ReviewSuggestion("t1", "emp-a", sug.ID, "accepted"); err != ErrConflict {
+		t.Fatalf("K05 expected ErrConflict accepting stale suggestion on newer doc version, got %v", err)
+	}
+	gotDoc, err := store.GetDocumentForUser("t1", "emp-a", pdoc.ID)
+	if err != nil || gotDoc.Content != "v2 newer content" {
+		t.Fatalf("K05 expected v2 newer content preserved, got %+v err=%v", gotDoc, err)
+	}
 }

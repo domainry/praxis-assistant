@@ -69,12 +69,21 @@ func (c *HTTPRemoteSourceConnector) FetchSnapshot(ctx context.Context, source Kn
 		return nil, fmt.Errorf("remote source connector returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
 	var payload struct {
-		Documents []RemoteDocumentSnapshot `json:"documents"`
+		Documents  *[]RemoteDocumentSnapshot `json:"documents"`
+		HasMore    bool                      `json:"has_more"`
+		Incomplete bool                      `json:"incomplete"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 10<<20)).Decode(&payload); err != nil {
 		return nil, fmt.Errorf("decode remote source snapshot: %w", err)
 	}
-	return payload.Documents, nil
+	// K01: Reject missing/null documents array or incomplete pagination so existing documents are NEVER wiped!
+	if payload.Documents == nil {
+		return nil, errors.New("invalid remote source snapshot: missing or null documents field")
+	}
+	if payload.HasMore || payload.Incomplete {
+		return nil, errors.New("incomplete remote source snapshot: partial pagination cannot be used for full reconciliation")
+	}
+	return *payload.Documents, nil
 }
 
 func (s *Store) ensureScanTable() error {
@@ -121,6 +130,12 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 		sourceID, tenantID).Scan(&src.ID, &src.TenantID, &src.SpaceID, &src.Kind, &src.Name, &src.Status, &src.UpdatedAt)
 	if err != nil {
 		return SourceScanStatus{}, ErrNotFound
+	}
+	// K03: Personal spaces/sources MUST NOT accept enterprise remote sync!
+	var spaceKind string
+	_ = s.db.QueryRow(`SELECT kind FROM knowledge_spaces WHERE id = ? AND tenant_id = ?`, src.SpaceID, tenantID).Scan(&spaceKind)
+	if src.Kind == SourceKindPersonal || spaceKind == SpaceKindPersonal {
+		return SourceScanStatus{}, ErrForbidden
 	}
 	now := time.Now().UTC().UnixMilli()
 	_, _ = s.db.Exec(`INSERT INTO knowledge_source_scans (source_id, tenant_id, status, chunk_size, chunk_overlap, scanned_count, last_error, last_scanned_at_ms)
@@ -188,7 +203,18 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
 			return st, err
 		}
-		if len(doc.AllowedUsers) == 0 {
+		// K02: Normalize allowed_users FIRST (trim & drop blanks) BEFORE deciding empty vs populated!
+		cleanAllowed := make([]string, 0, len(doc.AllowedUsers))
+		seenUser := make(map[string]struct{}, len(doc.AllowedUsers))
+		for _, u := range doc.AllowedUsers {
+			if trimmed := strings.TrimSpace(u); trimmed != "" {
+				if _, dup := seenUser[trimmed]; !dup {
+					seenUser[trimmed] = struct{}{}
+					cleanAllowed = append(cleanAllowed, trimmed)
+				}
+			}
+		}
+		if len(cleanAllowed) == 0 {
 			if _, err := tx.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, '__acl_empty__', 'none')`,
 				tenantID, docID); err != nil {
 				_ = tx.Rollback()
@@ -197,15 +223,13 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 				return st, err
 			}
 		} else {
-			for _, u := range doc.AllowedUsers {
-				if trimmed := strings.TrimSpace(u); trimmed != "" {
-					if _, err := tx.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, ?, 'read')`,
-						tenantID, docID, trimmed); err != nil {
-						_ = tx.Rollback()
-						_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-						st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-						return st, err
-					}
+			for _, trimmed := range cleanAllowed {
+				if _, err := tx.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, ?, 'read')`,
+					tenantID, docID, trimmed); err != nil {
+					_ = tx.Rollback()
+					_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+					st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+					return st, err
 				}
 			}
 		}

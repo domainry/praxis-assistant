@@ -96,6 +96,7 @@ type Suggestion struct {
 	ID          string `json:"id"`
 	TenantID    string `json:"tenant_id"`
 	DocumentID  string `json:"document_id"`
+	BaseVersion int64  `json:"base_version"`
 	ProposedBy  string `json:"proposed_by"`
 	PatchText   string `json:"patch_text"`
 	Status      string `json:"status"` // pending | accepted | rejected
@@ -212,6 +213,7 @@ func (s *Store) initSchema() error {
 			id TEXT PRIMARY KEY,
 			tenant_id TEXT NOT NULL,
 			document_id TEXT NOT NULL,
+			base_version INTEGER NOT NULL DEFAULT 0,
 			proposed_by TEXT NOT NULL,
 			patch_text TEXT NOT NULL,
 			status TEXT NOT NULL DEFAULT 'pending',
@@ -224,6 +226,7 @@ func (s *Store) initSchema() error {
 			return err
 		}
 	}
+	_, _ = s.db.Exec(`ALTER TABLE knowledge_suggestions ADD COLUMN base_version INTEGER NOT NULL DEFAULT 0`)
 	return nil
 }
 
@@ -432,18 +435,42 @@ func (s *Store) UpsertDocument(tenantID, sourceID, externalDocID, title, content
 // --- K04: Permission-Enforced Search, Original Document Read, Citation & Download ---
 
 func (s *Store) hasDocumentPermission(tenantID, docID, sourceID, userID, requiredPerm string) bool {
+	// K03: Personal spaces/sources are STRICTLY owner-only — per-document ACL rows can NEVER grant another user access or lock out the owner!
+	var spaceKind, spaceOwner, srcKind, srcOwner string
+	if err := s.db.QueryRow(`
+		SELECT sp.kind, sp.owner_user_id, src.kind, src.owner_user_id
+		FROM knowledge_sources src
+		JOIN knowledge_spaces sp ON sp.id = src.space_id AND sp.tenant_id = src.tenant_id
+		WHERE src.id = ? AND src.tenant_id = ?
+	`, sourceID, tenantID).Scan(&spaceKind, &spaceOwner, &srcKind, &srcOwner); err != nil {
+		return false
+	}
+	if spaceKind == SpaceKindPersonal || srcKind == SourceKindPersonal {
+		owner := spaceOwner
+		if owner == "" {
+			owner = srcOwner
+		}
+		return owner != "" && userID == owner
+	}
+
 	// K02: If per-document ACL rows exist for this document (including __acl_empty__ sentinel),
-	// enforce strictly per-document ACL — source-level grant CANNOT bypass!
+	// enforce strictly per-document ACL — source-level grant CANNOT bypass, and DB errors fail closed!
 	var docACLCount int
-	_ = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID).Scan(&docACLCount)
+	if err := s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID).Scan(&docACLCount); err != nil {
+		return false
+	}
 	if docACLCount > 0 {
 		var matched int
+		var err error
 		if requiredPerm == PermRead {
-			_ = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission IN ('read','write')`,
+			err = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission IN ('read','write')`,
 				tenantID, docID, userID).Scan(&matched)
 		} else {
-			_ = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission = 'write'`,
+			err = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission = 'write'`,
 				tenantID, docID, userID).Scan(&matched)
+		}
+		if err != nil {
+			return false
 		}
 		return matched > 0
 	}
@@ -579,12 +606,16 @@ func (s *Store) ArchiveDocument(tenantID, userID, docID string) error {
 }
 
 func (s *Store) CreateSuggestion(tenantID, userID, docID, patchText string) (Suggestion, error) {
-	if _, err := s.GetDocumentForUser(tenantID, userID, docID); err != nil {
+	doc, err := s.GetDocumentForUser(tenantID, userID, docID)
+	if err != nil {
 		return Suggestion{}, err
 	}
-	sug := Suggestion{ID: newID("ksug"), TenantID: tenantID, DocumentID: docID, ProposedBy: userID, PatchText: patchText, Status: "pending", UpdatedAt: time.Now().UTC().UnixMilli()}
-	_, err := s.db.Exec(`INSERT INTO knowledge_suggestions (id, tenant_id, document_id, proposed_by, patch_text, status, updated_at_ms) VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-		sug.ID, tenantID, docID, userID, patchText, sug.UpdatedAt)
+	sug := Suggestion{
+		ID: newID("ksug"), TenantID: tenantID, DocumentID: docID, BaseVersion: doc.Version,
+		ProposedBy: userID, PatchText: patchText, Status: "pending", UpdatedAt: time.Now().UTC().UnixMilli(),
+	}
+	_, err = s.db.Exec(`INSERT INTO knowledge_suggestions (id, tenant_id, document_id, base_version, proposed_by, patch_text, status, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
+		sug.ID, tenantID, docID, sug.BaseVersion, userID, patchText, sug.UpdatedAt)
 	return sug, err
 }
 
@@ -593,19 +624,24 @@ func (s *Store) ReviewSuggestion(tenantID, reviewerID, suggestionID, decision st
 		return Suggestion{}, ErrInvalid
 	}
 	var sug Suggestion
-	if err := s.db.QueryRow(`SELECT id, tenant_id, document_id, proposed_by, patch_text, status, updated_at_ms FROM knowledge_suggestions WHERE id = ? AND tenant_id = ?`,
-		suggestionID, tenantID).Scan(&sug.ID, &sug.TenantID, &sug.DocumentID, &sug.ProposedBy, &sug.PatchText, &sug.Status, &sug.UpdatedAt); err != nil {
+	if err := s.db.QueryRow(`SELECT id, tenant_id, document_id, base_version, proposed_by, patch_text, status, updated_at_ms FROM knowledge_suggestions WHERE id = ? AND tenant_id = ?`,
+		suggestionID, tenantID).Scan(&sug.ID, &sug.TenantID, &sug.DocumentID, &sug.BaseVersion, &sug.ProposedBy, &sug.PatchText, &sug.Status, &sug.UpdatedAt); err != nil {
 		return Suggestion{}, ErrNotFound
 	}
 	if sug.Status != "pending" {
 		return Suggestion{}, ErrConflict
 	}
 	var sourceID string
-	if err := s.db.QueryRow(`SELECT source_id FROM knowledge_documents WHERE id = ? AND tenant_id = ?`, sug.DocumentID, tenantID).Scan(&sourceID); err != nil {
+	var currentDocVer int64
+	if err := s.db.QueryRow(`SELECT source_id, version FROM knowledge_documents WHERE id = ? AND tenant_id = ?`, sug.DocumentID, tenantID).Scan(&sourceID, &currentDocVer); err != nil {
 		return Suggestion{}, ErrNotFound
 	}
 	if !s.hasDocumentPermission(tenantID, sug.DocumentID, sourceID, reviewerID, PermWrite) {
 		return Suggestion{}, ErrForbidden
+	}
+	// K05: Reject stale suggestions if the document has advanced past sug.BaseVersion (prevent overwriting newer edits!)
+	if decision == "accepted" && sug.BaseVersion > 0 && currentDocVer != sug.BaseVersion {
+		return Suggestion{}, ErrConflict
 	}
 	now := time.Now().UTC().UnixMilli()
 	tx, err := s.db.Begin()
@@ -622,11 +658,21 @@ func (s *Store) ReviewSuggestion(tenantID, reviewerID, suggestionID, decision st
 	if n, _ := res.RowsAffected(); n != 1 {
 		return Suggestion{}, ErrConflict
 	}
-	// K05: When accepted, actually apply the patch text to the document content and bump document version!
+	// K05: When accepted, atomically apply patch ONLY if document version still matches BaseVersion!
 	if decision == "accepted" {
-		if _, err := tx.Exec(`UPDATE knowledge_documents SET content = ?, version = version + 1, updated_at_ms = ? WHERE id = ? AND tenant_id = ?`,
-			sug.PatchText, now, sug.DocumentID, tenantID); err != nil {
+		var docRes sql.Result
+		if sug.BaseVersion > 0 {
+			docRes, err = tx.Exec(`UPDATE knowledge_documents SET content = ?, version = version + 1, updated_at_ms = ? WHERE id = ? AND tenant_id = ? AND version = ?`,
+				sug.PatchText, now, sug.DocumentID, tenantID, sug.BaseVersion)
+		} else {
+			docRes, err = tx.Exec(`UPDATE knowledge_documents SET content = ?, version = version + 1, updated_at_ms = ? WHERE id = ? AND tenant_id = ?`,
+				sug.PatchText, now, sug.DocumentID, tenantID)
+		}
+		if err != nil {
 			return Suggestion{}, err
+		}
+		if n, _ := docRes.RowsAffected(); n != 1 {
+			return Suggestion{}, ErrConflict
 		}
 	}
 	if err := tx.Commit(); err != nil {
