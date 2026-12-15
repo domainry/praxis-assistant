@@ -1,0 +1,77 @@
+package knowledge
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+)
+
+func TestK01ScanStatusAndK02RemoteACLRevocationSync(t *testing.T) {
+	store, err := NewStore(filepath.Join(t.TempDir(), "kb-sync.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	sp, err := store.CreateSpace(KnowledgeSpace{
+		TenantID: "t1", OwnerUserID: "admin-1", Kind: SpaceKindEnterprise, Name: "Feishu Docs",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := store.CreateSource(KnowledgeSource{
+		TenantID: "t1", SpaceID: sp.ID, Kind: SourceKindFeishu, Name: "R&D Wiki",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// K01: Unconfigured connector records failed status and real last_error
+	failedSt, err := store.SyncRemoteSource(context.Background(), "t1", src.ID, 512, 64, nil)
+	if err == nil || failedSt.Status != "failed" || failedSt.LastError == "" {
+		t.Fatalf("K01 expected failed scan status with error, got %+v err=%v", failedSt, err)
+	}
+
+	// K02: Simulated Feishu connector: sync 1 grants emp-1 & emp-2; sync 2 revokes emp-2!
+	var syncRound atomic.Int32
+	feishuSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if syncRound.Add(1) == 1 {
+			_, _ = w.Write([]byte(`{"documents":[{"external_doc_id":"fs-1","title":"Q4 Architecture","content":"secret architecture blueprint","allowed_users":["emp-1","emp-2"]}]}`))
+		} else {
+			_, _ = w.Write([]byte(`{"documents":[{"external_doc_id":"fs-1","title":"Q4 Architecture","content":"secret architecture blueprint","allowed_users":["emp-1"]}]}`))
+		}
+	}))
+	defer feishuSrv.Close()
+	conn := &HTTPRemoteSourceConnector{Endpoint: feishuSrv.URL}
+
+	// Sync 1: both emp-1 and emp-2 can search and read
+	st1, err := store.SyncRemoteSource(context.Background(), "t1", src.ID, 512, 64, conn)
+	if err != nil || st1.Status != "succeeded" || st1.ScannedCount != 1 {
+		t.Fatalf("K01 expected succeeded scan count=1, got %+v err=%v", st1, err)
+	}
+	hits2, err := store.SearchDocuments("t1", "emp-2", "blueprint")
+	if err != nil || len(hits2) != 1 {
+		t.Fatalf("K02 expected emp-2 to see doc before revoke, got %+v err=%v", hits2, err)
+	}
+
+	// Sync 2: emp-2 removed at Feishu -> immediately revoked locally and receives 0 hits & ErrForbidden!
+	if _, err := store.SyncRemoteSource(context.Background(), "t1", src.ID, 512, 64, conn); err != nil {
+		t.Fatal(err)
+	}
+	hits2After, err := store.SearchDocuments("t1", "emp-2", "blueprint")
+	if err != nil || len(hits2After) != 0 {
+		t.Fatalf("K02 expected emp-2 to receive 0 hits after upstream ACL revoke, got %+v", hits2After)
+	}
+	if _, err := store.GetDocumentForUser("t1", "emp-2", hits2[0].DocumentID); err == nil {
+		t.Fatal("K02 expected ErrForbidden when emp-2 reads doc after upstream revoke")
+	}
+	// emp-1 still has access
+	hits1After, err := store.SearchDocuments("t1", "emp-1", "blueprint")
+	if err != nil || len(hits1After) != 1 {
+		t.Fatalf("K02 expected emp-1 to retain access, got %+v err=%v", hits1After, err)
+	}
+}

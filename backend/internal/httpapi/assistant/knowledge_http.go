@@ -372,4 +372,76 @@ func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
 			httpresponse.WriteJSON(w, http.StatusOK, sug)
 		}),
 	))
+
+	// K01 + K02: Source scan status & remote Feishu/Filez sync trigger
+	mux.Handle("GET /api/knowledge/v1/sources/{source_id}/scan-status", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoRead,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, _, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			st, err := kStore.GetSourceScanStatus(tenant, r.PathValue("source_id"))
+			if err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusInternalServerError, Code: "knowledge.scan_status_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, st)
+		}),
+	))
+
+	mux.Handle("POST /api/knowledge/v1/sources/{source_id}/sync", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, _, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			var body struct {
+				Endpoint     string `json:"endpoint"`
+				ChunkSize    int    `json:"chunk_size"`
+				ChunkOverlap int    `json:"chunk_overlap"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			endpoint := strings.TrimSpace(body.Endpoint)
+			if endpoint == "" {
+				endpoint = strings.TrimSpace(os.Getenv("PRAXIS_KNOWLEDGE_SYNC_ENDPOINT"))
+			}
+			var conn knowledge.RemoteSourceConnector
+			if endpoint != "" {
+				conn = &knowledge.HTTPRemoteSourceConnector{Endpoint: endpoint, Token: strings.TrimSpace(os.Getenv("PRAXIS_KNOWLEDGE_SYNC_TOKEN"))}
+			}
+			st, err := kStore.SyncRemoteSource(r.Context(), tenant, r.PathValue("source_id"), body.ChunkSize, body.ChunkOverlap, conn)
+			if err != nil {
+				httpresponse.WriteJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error(), "scan_status": st})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, st)
+		}),
+	))
+
+	// P05: Employee-side signed package distribution list
+	mux.Handle("GET /api/knowledge/v1/distribution/packages", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoRead,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			client := &PackageDistributionClient{
+				BaseURL:      strings.TrimSpace(os.Getenv("PRAXIS_PLUGINS_URL")),
+				ServiceToken: strings.TrimSpace(os.Getenv("PRAXIS_PLUGINS_SERVICE_TOKEN")),
+				SigningKey:   strings.TrimSpace(os.Getenv("PRAXIS_PLUGINS_SIGNING_KEY")),
+			}
+			items, err := client.ListAuthorizedPackages(r.Context(), tenant, user)
+			if err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadGateway, Code: "praxis.distribution.list_failed", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
+		}),
+	))
 }
