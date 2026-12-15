@@ -74,4 +74,29 @@ func TestK01ScanStatusAndK02RemoteACLRevocationSync(t *testing.T) {
 	if err != nil || len(hits1After) != 1 {
 		t.Fatalf("K02 expected emp-1 to retain access, got %+v err=%v", hits1After, err)
 	}
+
+	// K02 EXACT REPRO: Same source has Doc A (only emp-a) and Doc B (only emp-b).
+	// emp-b MUST get 0 hits when searching a word unique to Doc A!
+	twoDocSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"documents":[
+			{"external_doc_id":"fs-a","title":"Doc A","content":"alpha_only_secret_token","allowed_users":["emp-a"]},
+			{"external_doc_id":"fs-b","title":"Doc B","content":"beta_only_public_note","allowed_users":["emp-b"]}
+		]}`))
+	}))
+	defer twoDocSrv.Close()
+	if _, err := store.SyncRemoteSource(context.Background(), "t1", src.ID, 512, 64, &HTTPRemoteSourceConnector{Endpoint: twoDocSrv.URL}); err != nil {
+		t.Fatal(err)
+	}
+	leakHits, err := store.SearchDocuments("t1", "emp-b", "alpha_only_secret_token")
+	if err != nil || len(leakHits) != 0 {
+		t.Fatalf("K02 PRIVILEGE ESCALATION: emp-b saw Doc A! hits=%+v err=%v", leakHits, err)
+	}
+	okHitsA, err := store.SearchDocuments("t1", "emp-a", "alpha_only_secret_token")
+	if err != nil || len(okHitsA) != 1 {
+		t.Fatalf("K02 expected emp-a to see Doc A, got %+v err=%v", okHitsA, err)
+	}
+	if _, err := store.GetDocumentForUser("t1", "emp-b", okHitsA[0].DocumentID); err == nil {
+		t.Fatal("K02 PRIVILEGE ESCALATION: emp-b read Doc A directly!")
+	}
 }

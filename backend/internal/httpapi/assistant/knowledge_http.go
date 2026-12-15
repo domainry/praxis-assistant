@@ -422,8 +422,8 @@ func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
 		}),
 	))
 
-	// P05: Employee-side signed package distribution list
-	mux.Handle("GET /api/knowledge/v1/distribution/packages", projectmiddleware.RequirePermission(
+	// P05: Employee-side signed package distribution list (mounted under /api/plugins-client/v1/, NOT under /api/knowledge/v1/)
+	mux.Handle("GET /api/plugins-client/v1/distribution/packages", projectmiddleware.RequirePermission(
 		domaintodo.PermissionTodoRead,
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			tenant, user, ok := callerScope(r.Context())

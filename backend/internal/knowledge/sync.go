@@ -142,40 +142,30 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 		return st, syncErr
 	}
 
-	// Collect authoritative allowed users across synced docs for ACL reconciliation (K02)
-	allowedSet := make(map[string]struct{})
+	// K02: Sync each document AND reconcile its own per-document ACL (NEVER merge across documents into source-level permissions!)
 	for _, doc := range docs {
-		if _, err := s.UpsertDocument(tenantID, sourceID, doc.ExternalDocID, doc.Title, doc.Content); err != nil {
+		saved, err := s.UpsertDocument(tenantID, sourceID, doc.ExternalDocID, doc.Title, doc.Content)
+		if err != nil {
 			_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
 			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
 			return st, err
 		}
-		for _, u := range doc.AllowedUsers {
-			if trimmed := strings.TrimSpace(u); trimmed != "" {
-				allowedSet[trimmed] = struct{}{}
+		// Replace per-document ACL atomically with the exact upstream allowed_users list
+		if _, err := s.db.Exec(`DELETE FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, saved.ID); err != nil {
+			return SourceScanStatus{}, err
+		}
+		if len(doc.AllowedUsers) == 0 {
+			// Sentinel marker so empty ACL means 0 authorized readers (fail-closed, never falls back to source-level grant!)
+			_, _ = s.db.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, '__acl_empty__', 'none')`,
+				tenantID, saved.ID)
+		} else {
+			for _, u := range doc.AllowedUsers {
+				if trimmed := strings.TrimSpace(u); trimmed != "" {
+					_, _ = s.db.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, ?, 'read')`,
+						tenantID, saved.ID, trimmed)
+				}
 			}
 		}
-	}
-
-	// Reconcile local ACLs against upstream: revoke any user no longer authorized at Feishu/Filez!
-	rows, err := s.db.Query(`SELECT user_id FROM knowledge_source_permissions WHERE tenant_id = ? AND source_id = ?`, tenantID, sourceID)
-	if err == nil {
-		var existingUsers []string
-		for rows.Next() {
-			var uid string
-			if rows.Scan(&uid) == nil {
-				existingUsers = append(existingUsers, uid)
-			}
-		}
-		rows.Close()
-		for _, uid := range existingUsers {
-			if _, keep := allowedSet[uid]; !keep {
-				_ = s.RevokeSourcePermission(tenantID, sourceID, uid, "read")
-			}
-		}
-	}
-	for uid := range allowedSet {
-		_ = s.GrantSourcePermission(tenantID, sourceID, uid, "read")
 	}
 
 	doneAt := time.Now().UTC().UnixMilli()

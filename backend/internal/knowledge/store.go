@@ -170,6 +170,13 @@ func (s *Store) initSchema() error {
 			updated_at_ms INTEGER NOT NULL,
 			PRIMARY KEY (tenant_id, source_id, user_id, permission)
 		)`,
+		`CREATE TABLE IF NOT EXISTS knowledge_document_permissions (
+			tenant_id TEXT NOT NULL,
+			doc_id TEXT NOT NULL,
+			user_id TEXT NOT NULL,
+			permission TEXT NOT NULL,
+			PRIMARY KEY (tenant_id, doc_id, user_id, permission)
+		)`,
 		`CREATE TABLE IF NOT EXISTS knowledge_push_credentials (
 			id TEXT PRIMARY KEY,
 			tenant_id TEXT NOT NULL,
@@ -424,6 +431,23 @@ func (s *Store) UpsertDocument(tenantID, sourceID, externalDocID, title, content
 
 // --- K04: Permission-Enforced Search, Original Document Read, Citation & Download ---
 
+func (s *Store) hasDocumentPermission(tenantID, docID, sourceID, userID, requiredPerm string) bool {
+	// K02: If per-document ACL rows exist for this document, enforce strictly per-document ACL (source grant cannot bypass!).
+	var docACLCount int
+	if err := s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID).Scan(&docACLCount); err == nil && docACLCount > 0 {
+		var matched int
+		if requiredPerm == PermRead {
+			_ = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission IN ('read','write')`,
+				tenantID, docID, userID).Scan(&matched)
+		} else {
+			_ = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission = 'write'`,
+				tenantID, docID, userID).Scan(&matched)
+		}
+		return matched > 0
+	}
+	return s.hasSourcePermission(tenantID, sourceID, userID, requiredPerm)
+}
+
 func (s *Store) SearchDocuments(tenantID, userID, query string) ([]SearchHit, error) {
 	like := "%" + strings.ToLower(strings.TrimSpace(query)) + "%"
 	rows, err := s.db.Query(`
@@ -454,8 +478,8 @@ func (s *Store) SearchDocuments(tenantID, userID, query string) ([]SearchHit, er
 	}
 	var hits []SearchHit
 	for _, r := range candidates {
-		// K04: Fail closed — never return even a snippet if source permission is missing or revoked!
-		if !s.hasSourcePermission(tenantID, r.sourceID, userID, PermRead) {
+		// K02 + K04: Fail closed — enforce per-document ACL (or source ACL if no per-doc ACL) before returning any snippet!
+		if !s.hasDocumentPermission(tenantID, r.id, r.sourceID, userID, PermRead) {
 			continue
 		}
 		snippet := r.content
@@ -481,7 +505,7 @@ func (s *Store) GetDocumentForUser(tenantID, userID, docID string) (KnowledgeDoc
 		return KnowledgeDocument{}, err
 	}
 	doc.Archived = arch != 0
-	if !s.hasSourcePermission(tenantID, doc.SourceID, userID, PermRead) {
+	if !s.hasDocumentPermission(tenantID, doc.ID, doc.SourceID, userID, PermRead) {
 		return KnowledgeDocument{}, ErrForbidden
 	}
 	return doc, nil
@@ -571,14 +595,39 @@ func (s *Store) ReviewSuggestion(tenantID, reviewerID, suggestionID, decision st
 		suggestionID, tenantID).Scan(&sug.ID, &sug.TenantID, &sug.DocumentID, &sug.ProposedBy, &sug.PatchText, &sug.Status, &sug.UpdatedAt); err != nil {
 		return Suggestion{}, ErrNotFound
 	}
+	if sug.Status != "pending" {
+		return Suggestion{}, ErrConflict
+	}
 	var sourceID string
-	_ = s.db.QueryRow(`SELECT source_id FROM knowledge_documents WHERE id = ?`, sug.DocumentID).Scan(&sourceID)
-	if !s.hasSourcePermission(tenantID, sourceID, reviewerID, PermWrite) {
+	if err := s.db.QueryRow(`SELECT source_id FROM knowledge_documents WHERE id = ? AND tenant_id = ?`, sug.DocumentID, tenantID).Scan(&sourceID); err != nil {
+		return Suggestion{}, ErrNotFound
+	}
+	if !s.hasDocumentPermission(tenantID, sug.DocumentID, sourceID, reviewerID, PermWrite) {
 		return Suggestion{}, ErrForbidden
 	}
 	now := time.Now().UTC().UnixMilli()
-	_, err := s.db.Exec(`UPDATE knowledge_suggestions SET status = ?, reviewed_by = ?, updated_at_ms = ? WHERE id = ?`, decision, reviewerID, now, suggestionID)
+	tx, err := s.db.Begin()
 	if err != nil {
+		return Suggestion{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.Exec(`UPDATE knowledge_suggestions SET status = ?, reviewed_by = ?, updated_at_ms = ? WHERE id = ? AND tenant_id = ? AND status = 'pending'`,
+		decision, reviewerID, now, suggestionID, tenantID)
+	if err != nil {
+		return Suggestion{}, err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return Suggestion{}, ErrConflict
+	}
+	// K05: When accepted, actually apply the patch text to the document content and bump document version!
+	if decision == "accepted" {
+		if _, err := tx.Exec(`UPDATE knowledge_documents SET content = ?, version = version + 1, updated_at_ms = ? WHERE id = ? AND tenant_id = ?`,
+			sug.PatchText, now, sug.DocumentID, tenantID); err != nil {
+			return Suggestion{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return Suggestion{}, err
 	}
 	sug.Status = decision

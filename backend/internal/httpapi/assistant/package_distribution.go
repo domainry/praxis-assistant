@@ -17,14 +17,14 @@ import (
 
 // DistributedPackageMeta mirrors the signed distribution metadata returned by praxis-plugins (P05).
 type DistributedPackageMeta struct {
-	PluginKey    string   `json:"plugin_key"`
-	Name         string   `json:"name"`
-	Kind         string   `json:"kind"`
-	Version      string   `json:"version"`
-	SHA256       string   `json:"sha256"`
-	Signature    string   `json:"signature"`
-	UpdatePolicy string   `json:"update_policy"` // notify | force
-	Dependencies []string `json:"dependencies,omitempty"`
+	PluginKey     string   `json:"plugin_key"`
+	Name          string   `json:"name"`
+	Kind          string   `json:"kind"`
+	Version       string   `json:"version"`
+	PackageSHA256 string   `json:"package_sha256"`
+	Signature     string   `json:"signature"`
+	UpdatePolicy  string   `json:"update_policy"` // notify | force
+	Dependencies  []string `json:"dependencies,omitempty"`
 }
 
 // PackageDistributionClient consumes signed enterprise skill/plugin packages from praxis-plugins (P05).
@@ -70,10 +70,17 @@ func (c *PackageDistributionClient) ListAuthorizedPackages(ctx context.Context, 
 	return payload.Items, nil
 }
 
-// DownloadAndVerifyPackage downloads a package from praxis-plugins and verifies BOTH SHA-256 and HMAC signature (P05).
+// DownloadAndVerifyPackage downloads a package from praxis-plugins and strictly verifies BOTH SHA-256 and HMAC signature (P05).
+// Fail-closed: missing signing key, missing package_sha256, or missing signature MUST be rejected.
 func (c *PackageDistributionClient) DownloadAndVerifyPackage(ctx context.Context, tenantID, userID string, meta DistributedPackageMeta) ([]byte, error) {
 	if c == nil || strings.TrimSpace(c.BaseURL) == "" {
 		return nil, errors.New("praxis-plugins distribution URL is not configured")
+	}
+	if strings.TrimSpace(c.SigningKey) == "" {
+		return nil, errors.New("package signing key is not configured (fail-closed)")
+	}
+	if strings.TrimSpace(meta.PackageSHA256) == "" || strings.TrimSpace(meta.Signature) == "" {
+		return nil, errors.New("package_sha256 and signature are required (fail-closed)")
 	}
 	u := fmt.Sprintf("%s/v1/distribution/packages/%s/download?tenant_id=%s&user_id=%s",
 		strings.TrimRight(c.BaseURL, "/"), url.PathEscape(meta.PluginKey), url.QueryEscape(tenantID), url.QueryEscape(userID))
@@ -102,16 +109,15 @@ func (c *PackageDistributionClient) DownloadAndVerifyPackage(ctx context.Context
 	}
 	sum := sha256.Sum256(raw)
 	actualSHA := hex.EncodeToString(sum[:])
-	if meta.SHA256 != "" && !strings.EqualFold(actualSHA, meta.SHA256) {
-		return nil, fmt.Errorf("package SHA-256 mismatch: expected %s got %s", meta.SHA256, actualSHA)
+	if !strings.EqualFold(actualSHA, strings.TrimSpace(meta.PackageSHA256)) {
+		return nil, fmt.Errorf("package SHA-256 mismatch: expected %s got %s", meta.PackageSHA256, actualSHA)
 	}
-	if c.SigningKey != "" && meta.Signature != "" {
-		mac := hmac.New(sha256.New, []byte(c.SigningKey))
-		mac.Write([]byte(meta.PluginKey + ":" + meta.Version + ":" + actualSHA))
-		expectedSig := hex.EncodeToString(mac.Sum(nil))
-		if !hmac.Equal([]byte(expectedSig), []byte(meta.Signature)) {
-			return nil, errors.New("package HMAC signature verification failed")
-		}
+	// Exact server signing format: tenantID|pluginKey|version|pkgSHA
+	mac := hmac.New(sha256.New, []byte(c.SigningKey))
+	_, _ = mac.Write([]byte(tenantID + "|" + meta.PluginKey + "|" + meta.Version + "|" + actualSHA))
+	expectedSig := hex.EncodeToString(mac.Sum(nil))
+	if !hmac.Equal([]byte(expectedSig), []byte(strings.TrimSpace(meta.Signature))) {
+		return nil, errors.New("package HMAC signature verification failed")
 	}
 	return raw, nil
 }
