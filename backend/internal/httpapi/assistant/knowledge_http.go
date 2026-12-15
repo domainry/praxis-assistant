@@ -266,4 +266,110 @@ func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
 			httpresponse.WriteJSON(w, http.StatusOK, rcpt)
 		}),
 	))
+
+	// K04: Controlled download with real-time permission recheck (revoked users immediately get 403)
+	mux.Handle("GET /api/knowledge/v1/documents/{doc_id}/download", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoRead,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			doc, err := kStore.GetDocumentForUser(tenant, user, r.PathValue("doc_id"))
+			if err != nil {
+				status := http.StatusNotFound
+				if errors.Is(err, knowledge.ErrForbidden) {
+					status = http.StatusForbidden
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.download_forbidden", Message: err.Error()})
+				return
+			}
+			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="`+doc.ID+`.md"`)
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("# " + doc.Title + "\n\n" + doc.Content))
+		}),
+	))
+
+	// K05: Archive document
+	mux.Handle("POST /api/knowledge/v1/documents/{doc_id}/archive", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			if err := kStore.ArchiveDocument(tenant, user, r.PathValue("doc_id")); err != nil {
+				status := http.StatusBadRequest
+				if errors.Is(err, knowledge.ErrForbidden) {
+					status = http.StatusForbidden
+				} else if errors.Is(err, knowledge.ErrNotFound) {
+					status = http.StatusNotFound
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.archive_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, map[string]any{"archived": r.PathValue("doc_id")})
+		}),
+	))
+
+	// K05: Create & review document edit suggestions
+	mux.Handle("POST /api/knowledge/v1/documents/{doc_id}/suggestions", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			var body struct {
+				PatchText string `json:"patch_text"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+				return
+			}
+			sug, err := kStore.CreateSuggestion(tenant, user, r.PathValue("doc_id"), body.PatchText)
+			if err != nil {
+				status := http.StatusBadRequest
+				if errors.Is(err, knowledge.ErrForbidden) {
+					status = http.StatusForbidden
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.suggestion_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusCreated, sug)
+		}),
+	))
+
+	mux.Handle("POST /api/knowledge/v1/suggestions/{sug_id}/review", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			var body struct {
+				Decision string `json:"decision"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+				return
+			}
+			sug, err := kStore.ReviewSuggestion(tenant, user, r.PathValue("sug_id"), body.Decision)
+			if err != nil {
+				status := http.StatusBadRequest
+				if errors.Is(err, knowledge.ErrForbidden) {
+					status = http.StatusForbidden
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.suggestion_review_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, sug)
+		}),
+	))
 }

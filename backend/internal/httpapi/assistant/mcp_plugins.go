@@ -42,7 +42,8 @@ type MCPPluginRecord struct {
 	UserID              string            `json:"user_id"`
 	Name                string            `json:"name"`
 	URL                 string            `json:"url"`
-	AuthHeader          string            `json:"auth_header,omitempty"` // never returned raw to UI
+	AuthSecretRef       string            `json:"auth_secret_ref,omitempty"` // A03: business record stores only secret ref, NEVER raw token
+	AuthHeader          string            `json:"-"`                         // never serialized to storage or returned to UI
 	HasAuth             bool              `json:"has_auth"`
 	Enabled             bool              `json:"enabled"`
 	Tools               []MCPToolSchema   `json:"tools"`
@@ -97,15 +98,16 @@ func computeMCPToolDigests(tools []MCPToolSchema) map[string]string {
 }
 
 type mcpPluginStore struct {
-	mu    sync.RWMutex
-	blobs ObjectBlobStore
+	mu          sync.RWMutex
+	blobs       ObjectBlobStore
+	secretVault map[string]string // A03: isolated secret ref store (never serialized into business JSON)
 }
 
 func newMCPPluginStore(blobs ObjectBlobStore) *mcpPluginStore {
 	if blobs == nil {
 		blobs = unconfiguredBlobStore{}
 	}
-	return &mcpPluginStore{blobs: blobs}
+	return &mcpPluginStore{blobs: blobs, secretVault: make(map[string]string)}
 }
 
 func (s *mcpPluginStore) key(tenant, user string) string {
@@ -130,6 +132,9 @@ func (s *mcpPluginStore) Load(ctx context.Context, tenant, user string) ([]MCPPl
 	st, su := sanitizePathToken(tenant), sanitizePathToken(user)
 	for _, rec := range list {
 		if rec.TenantID == st && rec.UserID == su {
+			if rec.AuthSecretRef != "" && s.secretVault != nil {
+				rec.AuthHeader = s.secretVault[rec.AuthSecretRef]
+			}
 			out = append(out, rec)
 		}
 	}
@@ -139,7 +144,21 @@ func (s *mcpPluginStore) Load(ctx context.Context, tenant, user string) ([]MCPPl
 func (s *mcpPluginStore) Save(ctx context.Context, tenant, user string, list []MCPPluginRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	raw, err := json.Marshal(list)
+	if s.secretVault == nil {
+		s.secretVault = make(map[string]string)
+	}
+	sanitized := make([]MCPPluginRecord, len(list))
+	for i, rec := range list {
+		if rec.AuthHeader != "" {
+			if rec.AuthSecretRef == "" {
+				rec.AuthSecretRef = "secret://mcp/" + sanitizePathToken(tenant) + "/" + sanitizePathToken(rec.ID)
+			}
+			s.secretVault[rec.AuthSecretRef] = rec.AuthHeader
+			rec.HasAuth = true
+		}
+		sanitized[i] = rec
+	}
+	raw, err := json.Marshal(sanitized)
 	if err != nil {
 		return err
 	}
