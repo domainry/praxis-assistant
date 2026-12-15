@@ -1,0 +1,238 @@
+package assistant
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/domainry/domainry-foundation/httpresponse"
+	domaintodo "verdent.ai/verdent-recorder/backend/backend/internal/domain/todo"
+	"verdent.ai/verdent-recorder/backend/backend/internal/knowledge"
+	projectmiddleware "verdent.ai/verdent-recorder/backend/backend/internal/httpapi/middleware"
+)
+
+func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
+	kStore, err := knowledge.NewStore(os.Getenv("PRAXIS_KNOWLEDGE_DB"))
+	if err != nil {
+		return
+	}
+
+	mux.Handle("POST /api/knowledge/v1/spaces", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			var body knowledge.KnowledgeSpace
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+				return
+			}
+			body.TenantID = tenant
+			if body.Kind == knowledge.SpaceKindPersonal && body.OwnerUserID == "" {
+				body.OwnerUserID = user
+			}
+			saved, err := kStore.CreateSpace(body)
+			if err != nil {
+				status := http.StatusBadRequest
+				if errors.Is(err, knowledge.ErrConflict) {
+					status = http.StatusConflict
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.space_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusCreated, saved)
+		}),
+	))
+
+	mux.Handle("POST /api/knowledge/v1/sources", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			var body knowledge.KnowledgeSource
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+				return
+			}
+			body.TenantID = tenant
+			if body.Kind == knowledge.SourceKindPersonal && body.OwnerUserID == "" {
+				body.OwnerUserID = user
+			}
+			saved, err := kStore.CreateSource(body)
+			if err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.source_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusCreated, saved)
+		}),
+	))
+
+	mux.Handle("POST /api/knowledge/v1/sources/{source_id}/permissions", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, _, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			var body struct {
+				UserID     string `json:"user_id"`
+				Permission string `json:"permission"`
+				Revoke     bool   `json:"revoke,omitempty"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+				return
+			}
+			var err error
+			if body.Revoke {
+				err = kStore.RevokeSourcePermission(tenant, r.PathValue("source_id"), body.UserID, body.Permission)
+			} else {
+				err = kStore.GrantSourcePermission(tenant, r.PathValue("source_id"), body.UserID, body.Permission)
+			}
+			if err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.permission_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+		}),
+	))
+
+	mux.Handle("POST /api/knowledge/v1/sources/{source_id}/push-credentials", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, _, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			credID, token, err := kStore.IssuePushCredential(tenant, r.PathValue("source_id"))
+			if err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.push_cred_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusCreated, map[string]any{"credential_id": credID, "token": token})
+		}),
+	))
+
+	mux.Handle("DELETE /api/knowledge/v1/push-credentials/{cred_id}", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, _, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			if err := kStore.RevokePushCredential(tenant, r.PathValue("cred_id")); err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusInternalServerError, Code: "knowledge.revoke_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, map[string]any{"revoked": r.PathValue("cred_id")})
+		}),
+	))
+
+	// K03: External Enterprise API Push (authenticated by issued push token)
+	mux.HandleFunc("POST /v1/knowledge/push", func(w http.ResponseWriter, r *http.Request) {
+		token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		var body struct {
+			ExternalDocID string `json:"external_doc_id"`
+			Title         string `json:"title"`
+			Content       string `json:"content"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+			return
+		}
+		doc, err := kStore.PushDocumentByToken(token, body.ExternalDocID, body.Title, body.Content)
+		if err != nil {
+			status := http.StatusBadRequest
+			if errors.Is(err, knowledge.ErrUnauthenticated) {
+				status = http.StatusUnauthorized
+			}
+			httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.push_error", Message: err.Error()})
+			return
+		}
+		httpresponse.WriteJSON(w, http.StatusOK, doc)
+	})
+
+	// K04: Permission-enforced search & document retrieval
+	mux.Handle("GET /api/knowledge/v1/search", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoRead,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			hits, err := kStore.SearchDocuments(tenant, user, r.URL.Query().Get("q"))
+			if err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusInternalServerError, Code: "knowledge.search_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, map[string]any{"items": hits, "total": len(hits)})
+		}),
+	))
+
+	mux.Handle("GET /api/knowledge/v1/documents/{doc_id}", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoRead,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			doc, err := kStore.GetDocumentForUser(tenant, user, r.PathValue("doc_id"))
+			if err != nil {
+				status := http.StatusNotFound
+				if errors.Is(err, knowledge.ErrForbidden) {
+					status = http.StatusForbidden
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.read_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, doc)
+		}),
+	))
+
+	// K05: Controlled write with optimistic version & idempotent receipt
+	mux.Handle("PUT /api/knowledge/v1/documents/{doc_id}", projectmiddleware.RequirePermission(
+		domaintodo.PermissionTodoUpdate,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenant, user, ok := callerScope(r.Context())
+			if !ok {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusUnauthorized, Code: "auth.token_required", Message: "unauthorized"})
+				return
+			}
+			var body struct {
+				CommandID       string `json:"command_id"`
+				Title           string `json:"title"`
+				Content         string `json:"content"`
+				ExpectedVersion int64  `json:"expected_version"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "knowledge.invalid_json", Message: "invalid json"})
+				return
+			}
+			rcpt, err := kStore.UpdateDocumentWithReceipt(tenant, user, body.CommandID, r.PathValue("doc_id"), body.Title, body.Content, body.ExpectedVersion)
+			if err != nil {
+				status := http.StatusBadRequest
+				if errors.Is(err, knowledge.ErrForbidden) {
+					status = http.StatusForbidden
+				} else if errors.Is(err, knowledge.ErrConflict) {
+					status = http.StatusConflict
+				}
+				httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "knowledge.write_error", Message: err.Error()})
+				return
+			}
+			httpresponse.WriteJSON(w, http.StatusOK, rcpt)
+		}),
+	))
+}

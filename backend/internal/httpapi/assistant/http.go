@@ -166,6 +166,7 @@ func Mount(mux *http.ServeMux, engine runtimeengine.Engine, answerFn AnswerFunc,
 		domaintodo.PermissionTodoRead,
 		http.HandlerFunc(submitPluginAccessRequestHTTP),
 	))
+	registerEnterpriseKnowledgeRoutes(mux)
 	mux.Handle("POST /api/assistant/daily-plan", projectmiddleware.RequirePermission(
 		domaintodo.PermissionTodoRead,
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { dailyPlanHTTP(w, r, engine, activeChatFn) }),

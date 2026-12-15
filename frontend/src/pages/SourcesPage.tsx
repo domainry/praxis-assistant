@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { showToast } from "@/components/ToastHost"
+import { KnowledgeSpacesPanel } from "@/components/KnowledgeSpacesPanel"
 import type { AppLocale } from "@/lib/app-locale"
 import {
   customPluginIcon,
@@ -76,6 +77,7 @@ export function SourcesPage({ locale }: { locale: AppLocale }) {
   const [showAll, setShowAll] = useState(false)
   const [query, setQuery] = useState("")
   const [busyKey, setBusyKey] = useState("")
+  const [pageSection, setPageSection] = useState<"plugins" | "knowledge">("plugins")
   const [statusNote, setStatusNote] = useState<Record<string, string>>({})
   const [syncNotice, setSyncNotice] = useState("")
   const [syncingActive, setSyncingActive] = useState(false)
@@ -447,6 +449,26 @@ export function SourcesPage({ locale }: { locale: AppLocale }) {
 
   return (
     <div className="grid gap-5">
+      <div className="flex items-center gap-2 border-b pb-3">
+        <Button
+          size="sm"
+          variant={pageSection === "plugins" ? "default" : "outline"}
+          onClick={() => setPageSection("plugins")}
+        >
+          {locale === "zh-CN" ? "插件与外部连接" : "Plugins & Connections"}
+        </Button>
+        <Button
+          size="sm"
+          variant={pageSection === "knowledge" ? "default" : "outline"}
+          onClick={() => setPageSection("knowledge")}
+        >
+          {locale === "zh-CN" ? "企业与个人知识库" : "Knowledge Spaces"}
+        </Button>
+      </div>
+      {pageSection === "knowledge" ? (
+        <KnowledgeSpacesPanel />
+      ) : (
+      <>
       {/* Event-Driven Sync Status Strip (Zero per-user timers) */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-600/20 bg-emerald-500/[0.04] px-5 py-3.5">
         <div className="grid gap-0.5">
@@ -937,6 +959,8 @@ export function SourcesPage({ locale }: { locale: AppLocale }) {
           </form>
         </DialogContent>
       </Dialog>
+      </>
+      )}
     </div>
   )
 }
