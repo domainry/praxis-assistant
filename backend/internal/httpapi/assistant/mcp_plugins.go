@@ -3,6 +3,8 @@ package assistant
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,47 +34,66 @@ type MCPToolSchema struct {
 }
 
 type MCPPluginRecord struct {
-	ID            string          `json:"id"`
-	TenantID      string          `json:"tenant_id"`
-	UserID        string          `json:"user_id"`
-	Name          string          `json:"name"`
-	URL           string          `json:"url"`
-	AuthHeader    string          `json:"auth_header,omitempty"` // never returned raw to UI
-	HasAuth       bool            `json:"has_auth"`
-	Enabled       bool            `json:"enabled"`
-	Tools         []MCPToolSchema `json:"tools"`
-	DisabledTools []string        `json:"disabled_tools,omitempty"`
-	Status        string          `json:"status"` // connected | error
-	LastError     string          `json:"last_error,omitempty"`
-	UpdatedAt     int64           `json:"updated_at"`
+	ID                  string            `json:"id"`
+	EnterprisePluginKey string            `json:"enterprise_plugin_key,omitempty"`
+	ApprovedEndpointURL string            `json:"approved_endpoint_url,omitempty"`
+	ToolDigests         map[string]string `json:"tool_digests,omitempty"`
+	TenantID            string            `json:"tenant_id"`
+	UserID              string            `json:"user_id"`
+	Name                string            `json:"name"`
+	URL                 string            `json:"url"`
+	AuthHeader          string            `json:"auth_header,omitempty"` // never returned raw to UI
+	HasAuth             bool              `json:"has_auth"`
+	Enabled             bool              `json:"enabled"`
+	Tools               []MCPToolSchema   `json:"tools"`
+	DisabledTools       []string          `json:"disabled_tools,omitempty"`
+	Status              string            `json:"status"` // connected | error
+	LastError           string            `json:"last_error,omitempty"`
+	UpdatedAt           int64             `json:"updated_at"`
 }
 
 type mcpPluginView struct {
-	ID            string          `json:"id"`
-	Name          string          `json:"name"`
-	URL           string          `json:"url"`
-	HasAuth       bool            `json:"has_auth"`
-	Enabled       bool            `json:"enabled"`
-	Tools         []MCPToolSchema `json:"tools"`
-	DisabledTools []string        `json:"disabled_tools,omitempty"`
-	Status        string          `json:"status"`
-	LastError     string          `json:"last_error,omitempty"`
-	UpdatedAt     int64           `json:"updated_at"`
+	ID                  string          `json:"id"`
+	EnterprisePluginKey string          `json:"enterprise_plugin_key,omitempty"`
+	Name                string          `json:"name"`
+	URL                 string          `json:"url"`
+	HasAuth             bool            `json:"has_auth"`
+	Enabled             bool            `json:"enabled"`
+	Tools               []MCPToolSchema `json:"tools"`
+	DisabledTools       []string        `json:"disabled_tools,omitempty"`
+	Status              string          `json:"status"`
+	LastError           string          `json:"last_error,omitempty"`
+	UpdatedAt           int64           `json:"updated_at"`
 }
 
 func toMCPPluginView(r MCPPluginRecord) mcpPluginView {
 	return mcpPluginView{
-		ID:            r.ID,
-		Name:          r.Name,
-		URL:           r.URL,
-		HasAuth:       r.HasAuth || r.AuthHeader != "",
-		Enabled:       r.Enabled,
-		Tools:         r.Tools,
-		DisabledTools: r.DisabledTools,
-		Status:        r.Status,
-		LastError:     r.LastError,
-		UpdatedAt:     r.UpdatedAt,
+		ID:                  r.ID,
+		EnterprisePluginKey: r.EnterprisePluginKey,
+		Name:                r.Name,
+		URL:                 r.URL,
+		HasAuth:             r.HasAuth || r.AuthHeader != "",
+		Enabled:             r.Enabled,
+		Tools:               r.Tools,
+		DisabledTools:       r.DisabledTools,
+		Status:              r.Status,
+		LastError:           r.LastError,
+		UpdatedAt:           r.UpdatedAt,
 	}
+}
+
+func computeMCPToolDigest(t MCPToolSchema) string {
+	raw, _ := json.Marshal(t)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func computeMCPToolDigests(tools []MCPToolSchema) map[string]string {
+	out := make(map[string]string, len(tools))
+	for _, t := range tools {
+		out[t.Name] = computeMCPToolDigest(t)
+	}
+	return out
 }
 
 type mcpPluginStore struct {
@@ -334,6 +355,23 @@ func (s *mcpPluginStore) BuildCompactDirectory(ctx context.Context, tenant, user
 			if disabled[t.Name] {
 				continue
 			}
+			// P06: Enforce enterprise governance & tool digest integrity on search as well
+			if governanceBaseURL() != "" || governanceEnterpriseMode() {
+				evalKey := strings.TrimSpace(p.EnterprisePluginKey)
+				if evalKey == "" {
+					continue
+				}
+				if p.ApprovedEndpointURL != "" && strings.TrimRight(strings.TrimSpace(p.URL), "/") != strings.TrimRight(strings.TrimSpace(p.ApprovedEndpointURL), "/") {
+					continue
+				}
+				if len(p.ToolDigests) > 0 && p.ToolDigests[t.Name] != "" && p.ToolDigests[t.Name] != computeMCPToolDigest(t) {
+					continue
+				}
+				evalRes := evaluateGovernanceTool(ctx, tenant, user, evalKey, t.Name)
+				if !evalRes.Allowed {
+					continue
+				}
+			}
 			activeCount++
 			if len(sampleNames) < 4 {
 				sampleNames = append(sampleNames, t.Name)
@@ -375,6 +413,23 @@ func (s *mcpPluginStore) SearchTools(ctx context.Context, tenant, user, query st
 			if disabled[t.Name] {
 				continue
 			}
+			// P06: Enforce enterprise governance & tool digest integrity on search as well
+			if governanceBaseURL() != "" || governanceEnterpriseMode() {
+				evalKey := strings.TrimSpace(p.EnterprisePluginKey)
+				if evalKey == "" {
+					continue
+				}
+				if p.ApprovedEndpointURL != "" && strings.TrimRight(strings.TrimSpace(p.URL), "/") != strings.TrimRight(strings.TrimSpace(p.ApprovedEndpointURL), "/") {
+					continue
+				}
+				if len(p.ToolDigests) > 0 && p.ToolDigests[t.Name] != "" && p.ToolDigests[t.Name] != computeMCPToolDigest(t) {
+					continue
+				}
+				evalRes := evaluateGovernanceTool(ctx, tenant, user, evalKey, t.Name)
+				if !evalRes.Allowed {
+					continue
+				}
+			}
 			haystack := strings.ToLower(p.Name + " " + p.ID + " " + t.Name + " " + t.Description)
 			score := 1 // baseline so broad queries still return top tools
 			if lowerQ != "" && strings.Contains(haystack, lowerQ) {
@@ -408,6 +463,66 @@ func (s *mcpPluginStore) SearchTools(ctx context.Context, tenant, user, query st
 		out[i] = sc.item
 	}
 	return out, nil
+}
+
+// ResolveAuthorizedConnection resolves a personal connection ID to its enterprise plugin identity and verifies P06 invariants.
+func (s *mcpPluginStore) ResolveAuthorizedConnection(ctx context.Context, tenant, user, connectionID, toolName string) (MCPPluginRecord, error) {
+	plugins, err := s.Load(ctx, tenant, user)
+	if err != nil {
+		return MCPPluginRecord{}, err
+	}
+	var target *MCPPluginRecord
+	for i := range plugins {
+		if plugins[i].ID == connectionID {
+			target = &plugins[i]
+			break
+		}
+	}
+	if target == nil {
+		return MCPPluginRecord{}, fmt.Errorf("plugin_connection_not_found")
+	}
+	if !target.Enabled {
+		return MCPPluginRecord{}, fmt.Errorf("plugin_connection_disabled")
+	}
+	for _, dt := range target.DisabledTools {
+		if dt == toolName {
+			return MCPPluginRecord{}, fmt.Errorf("tool_disabled_by_user")
+		}
+	}
+	if governanceBaseURL() != "" || governanceEnterpriseMode() {
+		evalKey := strings.TrimSpace(target.EnterprisePluginKey)
+		if evalKey == "" {
+			return MCPPluginRecord{}, fmt.Errorf("unmapped_enterprise_plugin_identity")
+		}
+		if target.ApprovedEndpointURL != "" && strings.TrimRight(strings.TrimSpace(target.URL), "/") != strings.TrimRight(strings.TrimSpace(target.ApprovedEndpointURL), "/") {
+			return MCPPluginRecord{}, fmt.Errorf("endpoint_url_tampered")
+		}
+		// Verify tool exists and its definition digest has not drifted since connection approval
+		var foundTool *MCPToolSchema
+		for i := range target.Tools {
+			if target.Tools[i].Name == toolName {
+				foundTool = &target.Tools[i]
+				break
+			}
+		}
+		if foundTool == nil {
+			return MCPPluginRecord{}, fmt.Errorf("tool_not_registered_on_connection")
+		}
+		if len(target.ToolDigests) > 0 {
+			expectedDigest, ok := target.ToolDigests[toolName]
+			if !ok || expectedDigest != computeMCPToolDigest(*foundTool) {
+				return MCPPluginRecord{}, fmt.Errorf("tool_definition_changed_requires_reapproval")
+			}
+		}
+		evalRes := evaluateGovernanceTool(ctx, tenant, user, evalKey, toolName)
+		if !evalRes.Allowed {
+			return MCPPluginRecord{}, fmt.Errorf("blocked_by_enterprise_policy:%s", evalRes.Reason)
+		}
+		if evalRes.EndpointURL != "" && strings.TrimRight(strings.TrimSpace(evalRes.EndpointURL), "/") != strings.TrimRight(strings.TrimSpace(target.URL), "/") {
+			return MCPPluginRecord{}, fmt.Errorf("endpoint_url_mismatch_with_enterprise_catalog")
+		}
+	}
+	return *target, nil
 }
 
 func (s *mcpPluginStore) CallTool(ctx context.Context, tenant, user, pluginID, toolName string, arguments map[string]any) (string, error) {
@@ -463,6 +578,7 @@ func connectMCPPluginHTTP(w http.ResponseWriter, r *http.Request, store *mcpPlug
 		return
 	}
 	var req struct {
+		PluginKey  string `json:"plugin_key,omitempty"`
 		URL        string `json:"url"`
 		Name       string `json:"name,omitempty"`
 		AuthHeader string `json:"auth_header,omitempty"`
@@ -471,29 +587,43 @@ func connectMCPPluginHTTP(w http.ResponseWriter, r *http.Request, store *mcpPlug
 		httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusBadRequest, Code: "praxis.plugins.url_required", Message: "请填写有效的 MCP Server URL"})
 		return
 	}
-	if governanceBaseURL() != "" {
-		cat, gErr := fetchApprovedGovernanceCatalog(r.Context(), tenant)
+	matchedPluginKey := strings.TrimSpace(req.PluginKey)
+	approvedEndpointURL := ""
+	if governanceBaseURL() != "" || governanceEnterpriseMode() {
+		cat, gErr := fetchApprovedGovernanceCatalog(r.Context(), tenant, user)
 		if gErr != nil {
 			httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusServiceUnavailable, Code: "praxis.governance.unavailable", Message: "企业插件安全治理服务暂不可用，已拒绝接入未知插件", Cause: gErr})
 			return
 		}
-		if !cat.Policy.AllowMemberCustomMCP {
-			approvedURL := false
-			targetURL := strings.TrimRight(strings.TrimSpace(req.URL), "/")
-			for _, item := range cat.Items {
-				if item.Status == "approved" && strings.TrimRight(strings.TrimSpace(item.EndpointURL), "/") == targetURL && targetURL != "" {
-					approvedURL = true
-					break
+		targetURL := strings.TrimRight(strings.TrimSpace(req.URL), "/")
+		var matched *governanceCatalogEntryDTO
+		for i := range cat.Items {
+			item := &cat.Items[i]
+			if item.Status != "approved" {
+				continue
+			}
+			if matchedPluginKey != "" && item.PluginKey == matchedPluginKey {
+				if item.EndpointURL != "" && strings.TrimRight(strings.TrimSpace(item.EndpointURL), "/") != targetURL {
+					continue
 				}
+				matched = item
+				break
 			}
-			if !approvedURL {
-				httpresponse.WriteError(w, r, httpresponse.Failure{
-					Status:  http.StatusForbidden,
-					Code:    "praxis.governance.custom_plugin_forbidden",
-					Message: "企业安全策略禁止直接接入未授权外部插件，请提交管理员审批后再使用。",
-				})
-				return
+			if item.EndpointURL != "" && strings.TrimRight(strings.TrimSpace(item.EndpointURL), "/") == targetURL {
+				matched = item
+				break
 			}
+		}
+		if matched != nil {
+			matchedPluginKey = matched.PluginKey
+			approvedEndpointURL = strings.TrimRight(strings.TrimSpace(matched.EndpointURL), "/")
+		} else if !cat.Policy.AllowMemberCustomMCP {
+			httpresponse.WriteError(w, r, httpresponse.Failure{
+				Status:  http.StatusForbidden,
+				Code:    "praxis.governance.custom_plugin_forbidden",
+				Message: "企业安全策略禁止直接接入未授权外部插件，请提交管理员审批后再使用。",
+			})
+			return
 		}
 	}
 	tools, discoveredName, err := discoverMCPTools(r.Context(), req.URL, req.AuthHeader)
@@ -524,17 +654,20 @@ func connectMCPPluginHTTP(w http.ResponseWriter, r *http.Request, store *mcpPlug
 	}
 
 	rec := MCPPluginRecord{
-		ID:         randomJobID("mcp"),
-		TenantID:   sanitizePathToken(tenant),
-		UserID:     sanitizePathToken(user),
-		Name:       name,
-		URL:        strings.TrimSpace(req.URL),
-		AuthHeader: strings.TrimSpace(req.AuthHeader),
-		HasAuth:    strings.TrimSpace(req.AuthHeader) != "",
-		Enabled:    true,
-		Tools:      tools,
-		Status:     "connected",
-		UpdatedAt:  time.Now().UTC().UnixMilli(),
+		ID:                  randomJobID("mcp"),
+		EnterprisePluginKey: matchedPluginKey,
+		ApprovedEndpointURL: approvedEndpointURL,
+		ToolDigests:         computeMCPToolDigests(tools),
+		TenantID:            sanitizePathToken(tenant),
+		UserID:              sanitizePathToken(user),
+		Name:                name,
+		URL:                 strings.TrimSpace(req.URL),
+		AuthHeader:          strings.TrimSpace(req.AuthHeader),
+		HasAuth:             strings.TrimSpace(req.AuthHeader) != "",
+		Enabled:             true,
+		Tools:               tools,
+		Status:              "connected",
+		UpdatedAt:           time.Now().UTC().UnixMilli(),
 	}
 	existing = append([]MCPPluginRecord{rec}, existing...)
 	if err := store.Save(r.Context(), tenant, user, existing); err != nil {

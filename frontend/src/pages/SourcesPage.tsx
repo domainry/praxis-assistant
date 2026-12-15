@@ -91,6 +91,8 @@ export function SourcesPage({ locale }: { locale: AppLocale }) {
   const [customUrl, setCustomUrl] = useState("")
   const [customName, setCustomName] = useState("")
   const [customToken, setCustomToken] = useState("")
+  const [customJustification, setCustomJustification] = useState("")
+  const [customCapabilities, setCustomCapabilities] = useState("")
   const [customConnecting, setCustomConnecting] = useState(false)
   const [customError, setCustomError] = useState("")
 
@@ -294,11 +296,19 @@ export function SourcesPage({ locale }: { locale: AppLocale }) {
     setCustomError("")
     try {
       if (!allowCustomMCP && govEnforced) {
+        const justification = customJustification.trim()
+        if (!justification) {
+          setCustomError(locale === "zh-CN" ? "请填写业务用途说明（请勿填写任何密钥或令牌）" : "Please enter a business justification (do not include tokens or API keys).")
+          setCustomConnecting(false)
+          return
+        }
+        const caps = customCapabilities.split(",").map((s) => s.trim()).filter(Boolean)
         await projectClient.submitPluginAccessRequest({
           name: customName.trim() || url || "Custom Plugin",
           endpoint_url: url,
           kind: "mcp",
-          justification: customToken.trim() || "Requested via Praxis Plugin Hub",
+          justification,
+          ...(caps.length > 0 ? { requested_capabilities: caps } : {}),
         })
         setSyncNotice(locale === "zh-CN" ? "已提交企业管理员审批，审核通过后将自动出现在白名单目录中。" : locale === "ja-JP" ? "企業管理者へ利用申請を送信しました。" : "Access request submitted for enterprise admin review.")
       } else {
@@ -311,6 +321,8 @@ export function SourcesPage({ locale }: { locale: AppLocale }) {
       setCustomUrl("")
       setCustomName("")
       setCustomToken("")
+      setCustomJustification("")
+      setCustomCapabilities("")
       setCustomOpen(false)
       await loadAll()
     } catch (cause) {
@@ -872,16 +884,49 @@ export function SourcesPage({ locale }: { locale: AppLocale }) {
                 placeholder={t.customNamePlaceholder}
               />
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="custom-plugin-token">{t.customTokenLabel}</Label>
-              <Input
-                id="custom-plugin-token"
-                type="password"
-                value={customToken}
-                onChange={(e) => setCustomToken(e.target.value)}
-                placeholder={t.customTokenPlaceholder}
-              />
-            </div>
+            {!allowCustomMCP && govEnforced ? (
+              <>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="custom-plugin-justification">
+                    {locale === "zh-CN" ? "用途说明" : locale === "ja-JP" ? "利用目的" : "Business justification"}
+                  </Label>
+                  <Input
+                    id="custom-plugin-justification"
+                    value={customJustification}
+                    onChange={(e) => setCustomJustification(e.target.value)}
+                    placeholder={locale === "zh-CN" ? "说明业务场景与预期用途（请勿填写密钥或访问令牌）" : "Describe intended business use (never include API keys or tokens)"}
+                    required
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="custom-plugin-capabilities">
+                    {locale === "zh-CN" ? "所需能力 / 工具（可选，逗号分隔）" : locale === "ja-JP" ? "必要な機能・ツール（任意）" : "Requested capabilities / tools (optional, comma-separated)"}
+                  </Label>
+                  <Input
+                    id="custom-plugin-capabilities"
+                    value={customCapabilities}
+                    onChange={(e) => setCustomCapabilities(e.target.value)}
+                    placeholder="search_docs, list_issues"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {locale === "zh-CN"
+                    ? "安全提示：接入申请不包含任何凭据。管理员批准后，再在个人连接中单独配置凭据并由 Secret 托管。"
+                    : "Security note: Access requests never store credentials. Configure credentials separately after admin approval."}
+                </p>
+              </>
+            ) : (
+              <div className="grid gap-1.5">
+                <Label htmlFor="custom-plugin-token">{t.customTokenLabel}</Label>
+                <Input
+                  id="custom-plugin-token"
+                  type="password"
+                  value={customToken}
+                  onChange={(e) => setCustomToken(e.target.value)}
+                  placeholder={t.customTokenPlaceholder}
+                />
+              </div>
+            )}
             {customError && <p className="text-xs text-destructive" role="alert">{customError}</p>}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCustomOpen(false)}>{t.cancelBtn}</Button>

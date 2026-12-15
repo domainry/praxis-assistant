@@ -1241,8 +1241,8 @@ func executeWorkspaceTool(
 		}
 		pluginID := strings.TrimSpace(asString(args["plugin_id"]))
 		toolName := strings.TrimSpace(asString(args["tool_name"]))
-		if allowed, reason := evaluateGovernanceTool(ctx, tenant, pluginID, toolName); !allowed {
-			return fmt.Sprintf(`{"error":"blocked_by_enterprise_policy","reason":"%s"}`, reason)
+		if _, authErr := mcpStore.ResolveAuthorizedConnection(ctx, tenant, user, pluginID, toolName); authErr != nil {
+			return fmt.Sprintf(`{"error":"blocked_by_enterprise_policy","reason":"%s"}`, authErr.Error())
 		}
 		toolArgs, _ := args["arguments"].(map[string]any)
 		if toolArgs == nil {

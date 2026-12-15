@@ -484,7 +484,7 @@ export const projectClient = {
       total: number
     }>("/api/plugins/catalog")
   },
-  submitPluginAccessRequest(input: { plugin_key?: string; kind?: string; name: string; endpoint_url?: string; justification: string }) {
+  submitPluginAccessRequest(input: { plugin_key?: string; kind?: string; name: string; endpoint_url?: string; justification: string; requested_capabilities?: string[] }) {
     return projectRequest<{ id: string; status: string }>("/api/plugins/governance/requests", {
       method: "POST",
       body: JSON.stringify(input),
