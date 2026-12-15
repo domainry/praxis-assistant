@@ -142,30 +142,112 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 		return st, syncErr
 	}
 
-	// K02: Sync each document AND reconcile its own per-document ACL (NEVER merge across documents into source-level permissions!)
+	// K02: Atomically sync documents, per-document ACLs, AND remove documents absent from the full snapshot in ONE transaction!
+	tx, err := s.db.Begin()
+	if err != nil {
+		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+		return st, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	seenDocIDs := make(map[string]struct{}, len(docs))
 	for _, doc := range docs {
-		saved, err := s.UpsertDocument(tenantID, sourceID, doc.ExternalDocID, doc.Title, doc.Content)
-		if err != nil {
+		var docID string
+		var ver int64
+		qErr := tx.QueryRow(`SELECT id, version FROM knowledge_documents WHERE tenant_id = ? AND source_id = ? AND external_doc_id = ?`,
+			tenantID, sourceID, doc.ExternalDocID).Scan(&docID, &ver)
+		if qErr != nil {
+			docID = newID("kdoc")
+			if _, err := tx.Exec(`
+				INSERT INTO knowledge_documents (id, tenant_id, space_id, source_id, external_doc_id, title, content, archived, version, updated_at_ms)
+				VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
+			`, docID, tenantID, src.SpaceID, sourceID, doc.ExternalDocID, doc.Title, doc.Content, now); err != nil {
+				_ = tx.Rollback()
+				_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+				st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+				return st, err
+			}
+		} else {
+			if _, err := tx.Exec(`
+				UPDATE knowledge_documents SET title = ?, content = ?, archived = 0, version = ?, updated_at_ms = ?
+				WHERE id = ? AND tenant_id = ?
+			`, doc.Title, doc.Content, ver+1, now, docID, tenantID); err != nil {
+				_ = tx.Rollback()
+				_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+				st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+				return st, err
+			}
+		}
+		seenDocIDs[docID] = struct{}{}
+
+		// Replace per-document ACL atomically — ANY error rolls back the entire sync and fails!
+		if _, err := tx.Exec(`DELETE FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID); err != nil {
+			_ = tx.Rollback()
 			_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
 			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
 			return st, err
 		}
-		// Replace per-document ACL atomically with the exact upstream allowed_users list
-		if _, err := s.db.Exec(`DELETE FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, saved.ID); err != nil {
-			return SourceScanStatus{}, err
-		}
 		if len(doc.AllowedUsers) == 0 {
-			// Sentinel marker so empty ACL means 0 authorized readers (fail-closed, never falls back to source-level grant!)
-			_, _ = s.db.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, '__acl_empty__', 'none')`,
-				tenantID, saved.ID)
+			if _, err := tx.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, '__acl_empty__', 'none')`,
+				tenantID, docID); err != nil {
+				_ = tx.Rollback()
+				_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+				st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+				return st, err
+			}
 		} else {
 			for _, u := range doc.AllowedUsers {
 				if trimmed := strings.TrimSpace(u); trimmed != "" {
-					_, _ = s.db.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, ?, 'read')`,
-						tenantID, saved.ID, trimmed)
+					if _, err := tx.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, ?, 'read')`,
+						tenantID, docID, trimmed); err != nil {
+						_ = tx.Rollback()
+						_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+						st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+						return st, err
+					}
 				}
 			}
 		}
+	}
+
+	// Remove documents that disappeared from this full upstream snapshot (along with their ACLs)
+	rows, err := tx.Query(`SELECT id FROM knowledge_documents WHERE tenant_id = ? AND source_id = ?`, tenantID, sourceID)
+	if err != nil {
+		_ = tx.Rollback()
+		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+		return st, err
+	}
+	var staleDocIDs []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			if _, ok := seenDocIDs[id]; !ok {
+				staleDocIDs = append(staleDocIDs, id)
+			}
+		}
+	}
+	_ = rows.Close()
+	for _, staleID := range staleDocIDs {
+		if _, err := tx.Exec(`DELETE FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, staleID); err != nil {
+			_ = tx.Rollback()
+			_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+			return st, err
+		}
+		if _, err := tx.Exec(`DELETE FROM knowledge_documents WHERE tenant_id = ? AND id = ?`, tenantID, staleID); err != nil {
+			_ = tx.Rollback()
+			_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+			return st, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
+		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
+		return st, err
 	}
 
 	doneAt := time.Now().UTC().UnixMilli()

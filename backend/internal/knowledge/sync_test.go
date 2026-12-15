@@ -99,4 +99,27 @@ func TestK01ScanStatusAndK02RemoteACLRevocationSync(t *testing.T) {
 	if _, err := store.GetDocumentForUser("t1", "emp-b", okHitsA[0].DocumentID); err == nil {
 		t.Fatal("K02 PRIVILEGE ESCALATION: emp-b read Doc A directly!")
 	}
+
+	// K05 EXACT REPRO: Even if emp-b has source-level write permission, emp-b MUST NOT update or archive Doc A!
+	_ = store.GrantSourcePermission("t1", src.ID, "emp-b", PermWrite)
+	if _, err := store.UpdateDocumentWithReceipt("t1", "emp-b", "cmd-hijack-1", okHitsA[0].DocumentID, "Hacked", "hacked", 1); err == nil {
+		t.Fatal("K05 PRIVILEGE ESCALATION: emp-b updated restricted Doc A!")
+	}
+	if err := store.ArchiveDocument("t1", "emp-b", okHitsA[0].DocumentID); err == nil {
+		t.Fatal("K05 PRIVILEGE ESCALATION: emp-b archived restricted Doc A!")
+	}
+
+	// K02 EXACT REPRO: Full snapshot no longer includes Doc A -> Doc A is deleted so emp-a no longer sees it!
+	onlyBSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"documents":[{"external_doc_id":"fs-b","title":"Doc B","content":"beta_only_public_note","allowed_users":["emp-b"]}]}`))
+	}))
+	defer onlyBSrv.Close()
+	if _, err := store.SyncRemoteSource(context.Background(), "t1", src.ID, 512, 64, &HTTPRemoteSourceConnector{Endpoint: onlyBSrv.URL}); err != nil {
+		t.Fatal(err)
+	}
+	goneHits, err := store.SearchDocuments("t1", "emp-a", "alpha_only_secret_token")
+	if err != nil || len(goneHits) != 0 {
+		t.Fatalf("K02 expected disappeared Doc A to be removed, got hits=%+v err=%v", goneHits, err)
+	}
 }

@@ -432,9 +432,11 @@ func (s *Store) UpsertDocument(tenantID, sourceID, externalDocID, title, content
 // --- K04: Permission-Enforced Search, Original Document Read, Citation & Download ---
 
 func (s *Store) hasDocumentPermission(tenantID, docID, sourceID, userID, requiredPerm string) bool {
-	// K02: If per-document ACL rows exist for this document, enforce strictly per-document ACL (source grant cannot bypass!).
+	// K02: If per-document ACL rows exist for this document (including __acl_empty__ sentinel),
+	// enforce strictly per-document ACL — source-level grant CANNOT bypass!
 	var docACLCount int
-	if err := s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID).Scan(&docACLCount); err == nil && docACLCount > 0 {
+	_ = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID).Scan(&docACLCount)
+	if docACLCount > 0 {
 		var matched int
 		if requiredPerm == PermRead {
 			_ = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission IN ('read','write')`,
@@ -531,7 +533,7 @@ func (s *Store) UpdateDocumentWithReceipt(tenantID, userID, commandID, docID, ne
 	if err := s.db.QueryRow(`SELECT source_id, version FROM knowledge_documents WHERE id = ? AND tenant_id = ?`, docID, tenantID).Scan(&sourceID, &curVer); err != nil {
 		return WriteReceipt{}, ErrNotFound
 	}
-	if !s.hasSourcePermission(tenantID, sourceID, userID, PermWrite) {
+	if !s.hasDocumentPermission(tenantID, docID, sourceID, userID, PermWrite) {
 		return WriteReceipt{}, ErrForbidden
 	}
 	if curVer != expectedVersion {
@@ -568,7 +570,7 @@ func (s *Store) ArchiveDocument(tenantID, userID, docID string) error {
 	if err := s.db.QueryRow(`SELECT source_id FROM knowledge_documents WHERE id = ? AND tenant_id = ?`, docID, tenantID).Scan(&sourceID); err != nil {
 		return ErrNotFound
 	}
-	if !s.hasSourcePermission(tenantID, sourceID, userID, PermWrite) {
+	if !s.hasDocumentPermission(tenantID, docID, sourceID, userID, PermWrite) {
 		return ErrForbidden
 	}
 	_, err := s.db.Exec(`UPDATE knowledge_documents SET archived = 1, version = version + 1, updated_at_ms = ? WHERE id = ? AND tenant_id = ?`,
