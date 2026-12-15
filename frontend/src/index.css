@@ -1,0 +1,245 @@
+@import "tailwindcss";
+@import "./styles/shadcn-theme.css";
+@import "./styles/recorder.css";
+@config "../tailwind.config.cjs";
+
+@layer base {
+  * { @apply border-border; }
+  html { min-width: 320px; background: hsl(var(--background)); }
+  body { @apply m-0 min-h-screen bg-background text-foreground antialiased; }
+  body { font-family: "Avenir Next", Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  button, input, select, textarea { font: inherit; }
+}
+
+@layer components {
+  .eyebrow { @apply m-0 text-xs font-semibold uppercase tracking-[0.08em] text-primary; }
+  .muted { @apply text-sm leading-6 text-muted-foreground; }
+  .loading-screen { @apply grid min-h-screen place-items-center bg-muted/30 text-sm text-muted-foreground; }
+  .login-page { @apply grid min-h-screen w-full bg-background; }
+  .login-story {
+    @apply relative hidden min-h-screen overflow-hidden border-r border-border bg-background px-12 py-14 text-foreground lg:grid lg:grid-rows-[auto_minmax(0,1fr)_auto];
+  }
+  .login-story::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.7;
+    background-image: linear-gradient(rgb(36 87 214 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(36 87 214 / 0.07) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: linear-gradient(to bottom right, black, transparent 78%);
+  }
+  .login-story::after {
+    content: "";
+    @apply absolute -right-32 top-20 h-[31rem] w-[31rem] rounded-full border border-primary/10;
+    box-shadow: 0 0 0 72px rgb(36 87 214 / 0.035), 0 0 0 144px rgb(126 162 255 / 0.025);
+  }
+  .product-mark { @apply relative z-[1] size-14 object-contain; }
+  .login-story-copy { @apply relative z-[1] max-w-3xl self-center; }
+  .login-story .eyebrow { @apply text-primary; }
+  .login-story h1 {
+    @apply mb-6 mt-5 max-w-3xl text-[2.75rem] font-semibold leading-[1.2] tracking-[-0.035em] xl:text-[3.35rem];
+    white-space: pre-line;
+    text-wrap: balance;
+  }
+  .login-story-copy > p:last-of-type { @apply max-w-[36rem] text-base leading-7 text-muted-foreground; text-wrap: pretty; }
+  .login-signal-grid { @apply relative z-[1] grid max-w-2xl grid-cols-3 gap-px overflow-hidden rounded-xl border border-border bg-border; }
+  .login-signal-grid span { @apply flex items-center justify-center bg-card px-4 py-3.5 text-center text-xs font-semibold tracking-wide text-foreground/80; }
+  .login-panel { @apply relative grid min-h-screen w-full place-items-center bg-card px-6 py-12 sm:px-12 lg:px-14 xl:px-16; }
+  .login-card { @apply grid w-full max-w-[26rem] gap-6; }
+  .login-mobile-brand { @apply flex flex-col gap-3 lg:hidden; }
+  .login-card-heading { @apply max-w-2xl; }
+  .login-card h2 {
+    @apply mb-2 mt-2 text-[2rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2.25rem];
+    text-wrap: balance;
+  }
+  .login-card > button { @apply h-12 w-full; }
+  .login-card .error-banner { @apply mb-0; }
+  @media (min-width: 1024px) {
+    .login-page { grid-template-columns: minmax(0, .92fr) minmax(520px, 1.08fr); }
+  }
+  .login-story .recorder-brand { position: relative; }
+  .error-banner { @apply m-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-[#b91c1c]; }
+  .product-shell { @apply min-h-screen; }
+  .app-header { @apply sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/80 bg-card/90 px-4 text-sm backdrop-blur-md md:ml-[232px] md:px-7; }
+  .capture-status-slot { @apply flex shrink-0 items-center; }
+  .capture-status-slot:empty { @apply hidden; }
+  .capture-status-link { @apply inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-lg border bg-card px-2 text-xs font-semibold hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-3; }
+  .capture-status-link[data-state="recording"] { @apply border-destructive/25 text-destructive; }
+  .capture-status-time { @apply font-mono tabular-nums; }
+  .shell-account { @apply truncate text-sm font-medium; }
+  .app-frame { @apply grid grid-cols-[minmax(0,1fr)] md:grid-cols-[232px_minmax(0,1fr)]; }
+  .navigation-backdrop { @apply fixed inset-x-0 bottom-0 top-14 z-10 bg-foreground/25 md:hidden; }
+  .app-navigation {
+    @apply fixed inset-x-0 top-14 z-20 hidden max-h-[calc(100dvh-3.5rem)] flex-col gap-[5px] overflow-y-auto border-b border-sidebar-border bg-sidebar px-3 py-3 md:sticky md:top-0 md:-mt-14 md:flex md:h-dvh md:max-h-none md:border-b-0 md:border-r md:pt-0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", system-ui, sans-serif;
+    font-feature-settings: "kern" 1, "tnum" 1;
+    scrollbar-width: thin;
+  }
+  .app-navigation.is-open { @apply flex; }
+  .app-navigation a, .directory-toggle {
+    @apply relative flex min-h-11 w-full cursor-pointer items-center gap-[11px] rounded-[8px] px-3 py-2 text-left text-[14px] leading-[21px] text-sidebar-foreground md:min-h-[42px];
+    font-weight: 550;
+  }
+  .app-navigation svg { @apply size-[18px] shrink-0; stroke-width: 1.8; }
+  .directory-toggle svg:last-child { @apply ml-auto w-[15px]; }
+  .directory-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+  .sidebar-submenu:not([hidden]) { @apply mb-2 ml-3 mt-0.5 grid gap-0.5 border-l border-sidebar-border pl-1.5; }
+  .sidebar-submenu a {
+    @apply grid grid-cols-[18px_minmax(0,1fr)] gap-2.5 py-1 pr-2 leading-5 text-[#394b65] md:min-h-[38px];
+    font-weight: 450;
+  }
+  .sidebar-submenu svg { @apply size-4 opacity-[0.78]; stroke-width: 1.75; }
+  .app-navigation a:hover, .directory-toggle:hover { @apply bg-[#f7f9fc] text-[#17243b]; }
+  .directory-toggle[aria-expanded="true"] { @apply text-[#17243b]; font-weight: 650; }
+  .app-navigation a[aria-current="page"], .directory-toggle[data-active="true"][aria-expanded="false"] {
+    @apply bg-sidebar-accent text-sidebar-accent-foreground;
+  }
+  .sidebar-submenu a[aria-current="page"] { @apply font-semibold; }
+  .sidebar-submenu a[aria-current="page"] svg { @apply opacity-100; }
+  .sidebar-submenu a[aria-current="page"]::before {
+    content: "";
+    @apply absolute -left-2 top-1/2 h-[18px] w-[3px] -translate-y-1/2 rounded-full bg-sidebar-primary;
+  }
+  .app-navigation :focus-visible { outline-color: hsl(var(--sidebar-ring)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .app-navigation a, .directory-toggle { transition: background-color 150ms, color 150ms; }
+    .directory-toggle svg:last-child { transition: transform 150ms; }
+  }
+  .session-row { @apply mt-3 flex items-center justify-between gap-2 border-t pt-3 md:mt-auto; }
+  .app-content { @apply mx-auto w-full min-w-0 max-w-[1360px] px-4 py-5 outline-none sm:px-6 md:py-7 xl:px-9; }
+  .app-content h1 { @apply sr-only; }
+  .connected { @apply sr-only; }
+  :focus-visible { outline: 2px solid #7ea2ff; outline-offset: 2px; }
+  /* Keep live audio, playback position, and unsaved edits mounted across navigation. */
+  [data-page]:not([data-page="overview"]) .recording-workspace > :not(.directory-workspace, #voiceprints),
+  [data-page]:not([data-page="directory"]) .directory-workspace,
+  [data-page]:not([data-page="voiceprints"]) #voiceprints,
+  [data-page]:not([data-page="devices"]) #devices,
+  [data-page="devices"] .recording-workspace { display: none; }
+  #devices { margin-top: 0; }
+  #devices dl { @apply divide-y bg-secondary sm:divide-y-0; }
+  #devices dl > div { @apply border-x-0 border-t-0 rounded-none; }
+  #voiceprints > :not(.archive-heading) { @apply mx-5 py-4; }
+  #voiceprints > .capture-actions { @apply border-b; }
+  #voiceprints > .muted { @apply py-12 text-center; }
+  .directory-workspace:focus { outline: none; }
+  .recorder-brand { @apply flex items-center gap-3; }
+  .recorder-brand strong { @apply block truncate text-sm font-bold; }
+  .recorder-brand span:not(.recorder-brand-mark) { @apply block text-xs text-muted-foreground; }
+  .recorder-brand-mark { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center gap-0.5 rounded-xl bg-primary text-primary-foreground; }
+  .recorder-brand-mark i { @apply h-2 w-0.5 rounded-full bg-current; }
+  .recorder-brand-mark i:nth-child(2n) { @apply h-4; }
+  .recorder-brand-mark i:nth-child(3) { @apply h-6; }
+  .recording-archive { @apply grid min-w-0 grid-cols-[minmax(0,1fr)] rounded-2xl border bg-card; }
+  #overview, #recording-list, .directory-workspace, #voiceprints, #devices { @apply scroll-mt-20; }
+  .archive-filter { @apply flex flex-wrap items-center gap-3 border-b px-5 py-3 text-sm; }
+  .archive-heading { @apply flex items-center justify-between gap-3 border-b px-5 py-4; }
+  .archive-heading h2 { @apply text-lg font-semibold; }
+  .archive-heading span, .archive-pages span { @apply text-sm text-muted-foreground; }
+  .archive-empty { @apply grid min-h-32 justify-items-center content-center gap-3 px-5 py-6 text-center text-sm text-muted-foreground; }
+  .archive-pages { @apply flex flex-wrap items-center justify-end gap-3 border-t px-5 py-4; }
+  .recording-workspace { @apply grid grid-cols-[minmax(0,1fr)] gap-5; }
+  .capture-info { @apply grid gap-3; }
+  .capture-heading { @apply flex items-center gap-3; }
+  .capture-heading h2 { @apply text-lg font-semibold; }
+  .capture-state { @apply rounded-md bg-secondary px-2 py-1 text-xs font-semibold text-secondary-foreground; }
+  .capture-state[data-state="recording"] { @apply bg-destructive/10 text-destructive; }
+  .capture-time { @apply font-mono text-4xl font-semibold tracking-tight tabular-nums xl:text-5xl; }
+  .capture-metadata { @apply flex flex-wrap gap-3 text-sm text-muted-foreground; }
+  .capture-preview { @apply grid min-w-0 gap-2 rounded-xl bg-secondary/60 p-4; }
+  .capture-preview ol { @apply m-0 grid max-h-64 min-w-0 list-none gap-2 overflow-y-auto p-0 text-sm; }
+  .capture-preview li { @apply grid min-w-0 grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 sm:grid-cols-[auto_auto_1fr]; }
+  @media (max-width: 639px) { .capture-preview li:nth-last-child(n+4) { display: none; } }
+  .capture-preview li span { @apply text-xs text-muted-foreground; }
+  .capture-preview li strong { @apply text-xs font-semibold text-primary; }
+  .capture-preview li p { @apply col-span-2 min-w-0 sm:col-span-1; overflow-wrap: anywhere; }
+  .capture-level { @apply h-3 w-full max-w-72; accent-color: hsl(var(--primary)); }
+  .capture-actions, .capture-feedback { @apply flex flex-wrap items-center gap-3; }
+  .capture-consent { @apply inline-flex min-h-10 items-center gap-3 text-sm; }
+  .capture-consent input { @apply size-5; }
+  .capture-feedback, .recording-notice { @apply rounded-lg bg-secondary/60 px-3 py-2 text-sm; }
+  .capture-feedback[role="alert"] { @apply bg-destructive/10 text-destructive; }
+  .capture-drafts { @apply grid gap-2 border-t pt-4; }
+  .capture-drafts h3 { @apply text-sm font-semibold; }
+  .capture-drafts ul { @apply m-0 list-none divide-y p-0; }
+  .capture-drafts li { @apply flex flex-wrap items-center justify-between gap-3 py-3 text-sm; }
+  .capture-drafts li p { @apply text-muted-foreground; }
+  .recording-player { @apply w-full; }
+  .recording-gaps { @apply mx-5 mb-5 grid gap-3 rounded-xl border bg-muted/40 px-4 py-3 text-sm; }
+  .recording-gaps h3 { @apply font-semibold; }
+  .recording-gap-track { @apply relative mx-1 h-1.5 rounded-full bg-muted; }
+  .recording-gap-track span { @apply absolute top-1/2 h-3 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary; }
+  .recording-gap-track .recording-gap-end { @apply right-0 translate-x-1/2 bg-destructive; }
+  .recording-gaps ol { @apply m-0 grid list-none gap-2 p-0; }
+  .recording-gaps li { @apply flex flex-wrap items-center gap-3; }
+  .recording-gap-time { @apply shrink-0 font-mono text-muted-foreground; }
+  .directory-panel, .directory-detail { @apply grid gap-4; }
+  .directory-panel { @apply min-w-0 grid-cols-[minmax(0,1fr)] p-5; }
+  .directory-header { @apply grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b px-5 py-4; }
+  .directory-header h2 { @apply text-lg font-semibold; }
+  .directory-header > .directory-picker { display: contents; }
+  .directory-header .directory-picker-selection { display: none; }
+  .directory-header > button { grid-area: 1 / 3; }
+  @media (max-width: 420px) {
+    .directory-header { @apply gap-2 px-3; }
+    .directory-header > button, .directory-header .capture-actions > button { @apply px-2; }
+  }
+  @media (max-width: 349px) {
+    .directory-header h2 { grid-column: 1 / -1; }
+    .directory-header .capture-actions { grid-area: 2 / 2; }
+    .directory-header > button { grid-area: 2 / 3; }
+  }
+  .directory-detail h3, .directory-form h3 { @apply text-base font-semibold; }
+  .directory-form { @apply grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border px-4 py-4; }
+  .directory-form h3 { overflow-wrap: anywhere; }
+  .directory-form label { @apply grid min-w-0 gap-2 text-sm font-medium; }
+  .directory-form-row { @apply grid gap-3 sm:grid-cols-2; }
+  .directory-summary { @apply grid gap-1 text-sm; overflow-wrap: anywhere; }
+  .directory-picker { @apply relative min-w-0 max-w-full; }
+  .directory-picker-selection { @apply min-w-0 max-w-full; overflow-wrap: anywhere; }
+  .directory-picker-panel { @apply gap-2; }
+  .directory-picker-panel ul { @apply m-0 grid max-h-60 grid-cols-[minmax(0,1fr)] list-none gap-2 overflow-auto p-0; }
+  .directory-picker-option { @apply line-clamp-4 min-w-0; overflow-wrap: anywhere; }
+  .directory-list { @apply m-0 list-none divide-y p-0; }
+  .directory-list li { @apply flex min-w-0 flex-wrap items-center justify-between gap-3 py-2 text-sm; overflow-wrap: anywhere; }
+  .person-memory-entry { @apply grid min-w-0 w-full gap-2; }
+  .person-memory-content { @apply whitespace-pre-wrap; }
+  .directory-pages { @apply flex flex-wrap items-center gap-2 text-sm text-muted-foreground; }
+  .transcript-segments > li[data-current="true"] { @apply bg-accent; }
+  .transcript-segments > li[data-source="true"] { @apply ring-1 ring-inset ring-primary/40; }
+  .transcript-speaker > strong { @apply min-w-0 max-w-full; overflow-wrap: anywhere; }
+  .voice-consent { @apply grid gap-1; }
+  .voice-consent label { @apply flex items-center gap-2; }
+  .voice-consent input[type="checkbox"] { @apply size-4; }
+  .voiceprint-row { @apply min-w-0 grow space-y-1; }
+  .voice-match-suggestion { @apply mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-2; }
+  .voice-match-suggestion .directory-detail { @apply w-full min-w-0 grid-cols-[minmax(0,1fr)]; }
+  .voice-match-suggestion .recording-player { @apply min-w-0 max-w-full; }
+  .contact-speech p { @apply mt-1; }
+  .transcript-segments strong { @apply text-sm; }
+  .transcript-segments p { @apply whitespace-pre-wrap text-sm leading-relaxed; overflow-wrap: anywhere; }
+  .transcript-segments p.transcript-voice-title { @apply truncate; }
+  .transcript-original { @apply text-muted-foreground; }
+  .transcript-origins { @apply m-0 list-none divide-y rounded-md border p-0; }
+  .transcript-origins > li { @apply grid gap-2 p-3; }
+  @media (width < 48rem) {
+    html:has(.app-navigation.is-open) { overflow-y: hidden; }
+  }
+  @media (max-width: 639px) {
+    .app-header:has(.capture-status-link) { @apply gap-2 px-3; }
+    .app-header:has(.capture-status-link) > .recorder-brand > div { @apply hidden; }
+  }
+  @media (max-width: 420px) {
+    .app-header:has(.capture-status-link) > strong { @apply hidden; }
+  }
+  @media (width < 380px) {
+    .app-header { @apply gap-1 px-2; }
+  }
+}
+
+@media (max-width: 420px) {
+  .voice-match-suggestion button {
+    @apply h-auto min-h-8 max-w-full whitespace-normal;
+    overflow-wrap: anywhere;
+  }
+}

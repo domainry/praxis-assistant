@@ -1,0 +1,268 @@
+{
+  "contract_version": "product-interaction-research.v1",
+  "change_class": "task_flow",
+  "researched_on": "2026-12-14",
+  "research_question": "录制中怎样查看临时发言，停录后如何核对整场转录和修正后的说话人？",
+  "assumptions": [
+    "浏览器模拟验证失败提示和重新连接流程，macOS 的加密蓝牙配对仍须通过实际设备验证。",
+    "预览默认开启，可在开始录音前取消。按完整的 30 秒分段请求预览，停录后以完整录音为准。"
+  ],
+  "sources": [
+    {
+      "id": "seeed-clip",
+      "product": "Seeed reSpeaker Clip",
+      "title": "reSpeaker Clip User Guide",
+      "url": "https://wiki.seeedstudio.com/respeaker_clip/",
+      "source_type": "official_docs",
+      "accessed_on": "2026-12-14",
+      "observed_patterns": [
+        "从设备入口明确发起蓝牙连接",
+        "设备页集中提供连接后的设备信息和管理入口"
+      ],
+      "journey_ids": [
+        "check-clip"
+      ]
+    },
+    {
+      "id": "plaud",
+      "product": "Plaud",
+      "title": "How to bind your Plaud device",
+      "url": "https://support.plaud.ai/hc/en-us/articles/63439108932121-How-to-bind-your-Plaud-device",
+      "source_type": "official_docs",
+      "accessed_on": "2026-12-14",
+      "observed_patterns": [
+        "由用户进入搜索并选择实体设备",
+        "在连接流程中确认设备的序列号"
+      ],
+      "journey_ids": [
+        "check-clip"
+      ]
+    },
+    {
+      "id": "otter",
+      "product": "Otter",
+      "title": "Record a conversation",
+      "url": "https://help.otter.ai/hc/en-us/articles/360048269733-Record-a-conversation",
+      "source_type": "official_docs",
+      "accessed_on": "2026-12-14",
+      "observed_patterns": [
+        "录音过程中可查看转录",
+        "停止后仍执行录音处理"
+      ],
+      "journey_ids": [
+        "review-preview"
+      ]
+    },
+    {
+      "id": "fireflies",
+      "product": "Fireflies",
+      "title": "How to edit speaker labels or names in a transcript",
+      "url": "https://guide.fireflies.ai/articles/4994477228-how-to-edit-speaker-labels-or-names-in-a-transcript",
+      "source_type": "official_docs",
+      "accessed_on": "2026-12-14",
+      "observed_patterns": [
+        "录音中使用通用的说话人编号",
+        "可以更改单段的说话人标签"
+      ],
+      "journey_ids": [
+        "review-preview"
+      ]
+    }
+  ],
+  "journeys": [
+    {
+      "id": "check-clip",
+      "priority": "primary",
+      "actor": "可录音的工作台用户",
+      "context": "附近有开启蓝牙的 Clip",
+      "trigger": "使用设备前查看其连接状态",
+      "desired_outcome": "确认连接的设备以及当前固件和剩余电量",
+      "frequency": "periodic",
+      "entry_point": "工作台主导航中的设备",
+      "source_ids": [
+        "seeed-clip",
+        "plaud"
+      ],
+      "steps": [
+        {
+          "id": "connect",
+          "intent": "找到身边的 Clip",
+          "control": "连接 Clip",
+          "system_response": "打开浏览器蓝牙设备选择器",
+          "visible_result": "连接中或未连接状态"
+        },
+        {
+          "id": "inspect",
+          "intent": "确认连上的是自己的设备",
+          "control": "刷新状态",
+          "system_response": "读取设备身份、电量和固件",
+          "visible_result": "设备信息和连接状态更新"
+        }
+      ],
+      "success_state": "当前连接、设备身份、电量及固件可见",
+      "error_state": "浏览器不支持、被取消、读取失败和设备断开分别反馈",
+      "recovery": "恢复设备或浏览器蓝牙后重新连接",
+      "desktop_acceptance": [
+        "导航进入设备区，页内可连接、刷新和断开"
+      ],
+      "narrow_acceptance": [
+        "使用现有窄屏导航，设备导览与长标识可在视口内阅读"
+      ]
+    },
+    {
+      "id": "review-preview",
+      "priority": "primary",
+      "actor": "有录制和查阅权限的录音所有者",
+      "context": "在电脑上记录多人的会议",
+      "trigger": "需要确认录音内容",
+      "desired_outcome": "录制中看到最近的转录，结束后只显示一份整场转录，能回看说话人变动",
+      "frequency": "frequent",
+      "entry_point": "麦克风录音",
+      "source_ids": [
+        "otter",
+        "fireflies"
+      ],
+      "steps": [
+        {
+          "id": "preview",
+          "intent": "核对麦克风收到的语音",
+          "control": "录制中预览转录",
+          "system_response": "开录后处理已确认的完整分段",
+          "visible_result": "最近的临时转录、时间和临时说话人编号"
+        },
+        {
+          "id": "save",
+          "intent": "获得最终稿",
+          "control": "停止并保存",
+          "system_response": "用完整 WAV 转录，替换临时内容",
+          "visible_result": "整场发言和可编辑的说话人"
+        },
+        {
+          "id": "trace",
+          "intent": "回查说话人变化",
+          "control": "查看预览记录",
+          "system_response": "展开与本句重叠的临时标签",
+          "visible_result": "原时间、临时编号、当前说话人和文字变化提示"
+        }
+      ],
+      "success_state": "每句只展示一次最终正文，临时编号可回查",
+      "error_state": "离线、推理繁忙和没有发言时均有反馈",
+      "recovery": "联网后自动处理已上传分段。预览失败时停录后仍做整场分析。",
+      "desktop_acceptance": [
+        "录音控件可见，最终稿替换临时稿"
+      ],
+      "narrow_acceptance": [
+        "390 像素下长句换行，预览和录制动作均不超出视口"
+      ]
+    }
+  ],
+  "decisions": {
+    "adopt": [
+      {
+        "pattern": "由用户发起蓝牙选择并确认设备",
+        "reason": "用户可以确认同一空间内选中哪一台设备",
+        "source_ids": [
+          "seeed-clip",
+          "plaud"
+        ],
+        "journey_ids": [
+          "check-clip"
+        ]
+      },
+      {
+        "pattern": "保留录制和停录后的两种状态",
+        "reason": "避免用户把分段预览当成最终稿",
+        "source_ids": [
+          "otter"
+        ],
+        "journey_ids": [
+          "review-preview"
+        ]
+      }
+    ],
+    "adapt": [
+      {
+        "pattern": "将身份和设备详情放在当前工作台",
+        "reason": "用户可直接查看此浏览器的设备连接状态",
+        "source_ids": [
+          "seeed-clip",
+          "plaud"
+        ],
+        "journey_ids": [
+          "check-clip"
+        ]
+      },
+      {
+        "pattern": "临时编号包含分段编号",
+        "reason": "各段的编号互相独立",
+        "source_ids": [
+          "fireflies"
+        ],
+        "journey_ids": [
+          "review-preview"
+        ]
+      }
+    ],
+    "reject": [
+      {
+        "pattern": "将设备绑定到供应商账号",
+        "reason": "读取本机状态只需设备与浏览器间的临时连接",
+        "source_ids": [
+          "plaud"
+        ],
+        "journey_ids": [
+          "check-clip"
+        ]
+      },
+      {
+        "pattern": "在预览内直接修改人物标签",
+        "reason": "标注只适用于整场转录，避免跨段误认",
+        "source_ids": [
+          "fireflies"
+        ],
+        "journey_ids": [
+          "review-preview"
+        ]
+      }
+    ]
+  },
+  "routes": [
+    {
+      "path": "/#devices",
+      "mode": "monitor",
+      "surface": "detail",
+      "journey_ids": [
+        "check-clip"
+      ],
+      "primary_action": "连接 Clip",
+      "secondary_actions": [
+        "刷新状态",
+        "断开连接"
+      ],
+      "default_state": "等待主动连接",
+      "loading_state": "选择设备、连接并读取状态",
+      "empty_state": "未连接，提示打开 Clip 和蓝牙",
+      "error_state": "显示断开、权限或读取失败原因",
+      "recovery_state": "保留重新连接入口"
+    },
+    {
+      "path": "/#overview",
+      "mode": "monitor",
+      "surface": "detail",
+      "journey_ids": [
+        "review-preview"
+      ],
+      "primary_action": "开始录音",
+      "secondary_actions": [
+        "录制中预览转录",
+        "停止并保存",
+        "查看预览记录"
+      ],
+      "default_state": "仅在停录后分析",
+      "loading_state": "正在预览最近的完整分段",
+      "empty_state": "满 30 秒后生成首段预览",
+      "error_state": "预览暂不可用，保留录音",
+      "recovery_state": "下一段继续预览，停录后查看最终转录"
+    }
+  ]
+}

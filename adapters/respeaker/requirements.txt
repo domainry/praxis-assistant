@@ -1,0 +1,2 @@
+opuslib==3.0.1
+respeaker-clip-sdk[ble] @ git+https://github.com/Seeed-Studio/reSpeaker_Clip.git@11791d079aaf19502696eef904ce21225bebc69c#subdirectory=sdk

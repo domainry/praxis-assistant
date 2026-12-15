@@ -1,0 +1,38 @@
+{
+  "contract_version": "domainry-product-deployment-v1",
+  "product_id": "product-41680ac5c7726d7ecaf509508f0dc559",
+  "deployment_type": "fullstack",
+  "source_roots": [
+    "Dockerfile",
+    "Dockerfile.dockerignore",
+    "backend",
+    "deploy",
+    "frontend",
+    "scripts"
+  ],
+  "public_port": 8080,
+  "runtime_profile": "production",
+  "health": {
+    "startup_path": "/ready",
+    "readiness_path": "/ready",
+    "liveness_path": "/live",
+    "metrics_path": "/metrics"
+  },
+  "database": {
+    "provider": "mysql",
+    "production_name": "domainry_prod_63c88ef88a701fa057adfe7c6544c43b",
+    "migration_mode": "apply",
+    "global_configuration": {
+      "url": "DATABASE_URL",
+      "dsn": "DATABASE_DSN",
+      "driver": "DATABASE_DRIVER"
+    }
+  },
+  "persistence": {
+    "data_path": "/app/data",
+    "upload_path": "/app/uploads",
+    "log_path": "/app/logs",
+    "uid": 10001,
+    "gid": 10001
+  }
+}

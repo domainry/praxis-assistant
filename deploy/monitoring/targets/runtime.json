@@ -1,0 +1,11 @@
+[
+  {
+    "targets": ["verdent-recorder:8083"],
+    "labels": {
+      "deployment_environment": "production",
+      "owner": "runtime",
+      "project_key": "verdent_recorder",
+      "service_name": "verdent_recorder-runtime"
+    }
+  }
+]

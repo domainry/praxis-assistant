@@ -1,0 +1,729 @@
+{
+  "schema_version": "1",
+  "project": {
+    "key": "verdent_recorder",
+    "name": "Verdent Recorder",
+    "default_locale": "zh-CN",
+    "time_zone": "Asia/Shanghai",
+    "initial_tenant_administrator_role": "recorder_admin"
+  },
+  "objects": {
+    "scene": {
+      "name": "场景",
+      "capabilities": {
+        "read": true
+      },
+      "fields": {
+        "name": "text!;max_length=80"
+      }
+    },
+    "occasion": {
+      "name": "场合",
+      "capabilities": {
+        "read": true
+      },
+      "fields": {
+        "title": "text!;max_length=160",
+        "scene": "relation!->scene",
+        "location": "text;max_length=240",
+        "starts_at": "datetime!",
+        "ends_at": "datetime",
+        "notes": "long_text;max_length=4000",
+        "participants_changed_at": "datetime"
+      }
+    },
+    "contact": {
+      "name": "联系人",
+      "capabilities": {
+        "read": true
+      },
+      "fields": {
+        "name": "text!;max_length=120",
+        "notes": "long_text;max_length=4000",
+        "status": "select![active|archived|deleting]=active",
+        "voice_consent_epoch": "integer!=0;min=0",
+        "voice_authorized_at": "datetime",
+        "voice_consent_source": "select[speaker_label]",
+        "voice_purge_epoch": "integer!=0;min=0",
+        "voice_purge_status": "select![idle|queued|succeeded]=idle",
+        "voice_purge_count": "integer!=0;min=0"
+      }
+    },
+    "contact_deletion": {
+      "name": "联系人清理回执",
+      "capabilities": {
+        "read": true
+      },
+      "fields": {
+        "source_contact_id": "text!;unique;max_length=160",
+        "step": "integer!=0;min=0",
+        "sequence": "integer!=1;min=1",
+        "status": "select![deleting|complete]=deleting"
+      }
+    },
+    "person_memory": {
+      "name": "人物记忆",
+      "capabilities": {
+        "read": true
+      },
+      "fields": {
+        "contact": "relation!->contact",
+        "content": "long_text;sensitive;max_length=800",
+        "status": "select![confirmed|edited|removed]=confirmed",
+        "revision": "integer!=1;min=1",
+        "confirmed_at": "datetime!"
+      }
+    },
+    "memory_evidence": {
+      "name": "人物记忆来源",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "person_memory",
+        "relation_field": "memory"
+      },
+      "fields": {
+        "memory": "relation!->person_memory;unique",
+        "recording": "relation!->recording",
+        "segment": "relation!->transcript_segment",
+        "assignment": "relation!->speaker_assignment",
+        "source_text_sha256": "text!;min_length=64;max_length=64",
+        "start_ms": "integer!;min=0",
+        "end_ms": "integer!;min=1"
+      }
+    },
+    "recording_summary": {
+      "name": "录音要点与结论",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "fields": {
+        "recording": "relation!->recording",
+        "segment": "relation!->transcript_segment",
+        "source_text_sha256": "text!;min_length=64;max_length=64",
+        "source_speaker": "text;max_length=40",
+        "source_contact": "relation->contact",
+        "source_fragments": "long_text;max_length=1024",
+        "start_ms": "integer!;min=0",
+        "end_ms": "integer!;min=1",
+        "kind": "select![discussion|decision]",
+        "draft_origin": "select![manual|model]=manual",
+        "draft_model": "text;max_length=120",
+        "generation_attempt": "integer;min=1",
+        "text": "long_text;sensitive;max_length=1200",
+        "status": "select![draft|confirmed|edited|removed]=draft",
+        "revision": "integer!=1;min=1"
+      }
+    },
+    "action_item": {
+      "name": "录音待办",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "fields": {
+        "recording": "relation!->recording",
+        "segment": "relation!->transcript_segment",
+        "source_text_sha256": "text!;min_length=64;max_length=64",
+        "source_speaker": "text;max_length=40",
+        "source_contact": "relation->contact",
+        "source_fragments": "long_text;max_length=1024",
+        "start_ms": "integer!;min=0",
+        "end_ms": "integer!;min=1",
+        "text": "long_text;sensitive;max_length=1200",
+        "assignee": "relation->contact",
+        "due_at": "datetime",
+        "draft_origin": "select![manual|model]=manual",
+        "draft_model": "text;max_length=120",
+        "generation_attempt": "integer;min=1",
+        "status": "select![draft|confirmed|edited|removed]=draft",
+        "revision": "integer!=1;min=1"
+      }
+    },
+    "occasion_participant": {
+      "name": "场合参与人",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "occasion",
+        "relation_field": "occasion"
+      },
+      "unique_constraints": {
+        "occasion_contact": {
+          "fields": [
+            "occasion",
+            "contact"
+          ]
+        }
+      },
+      "fields": {
+        "occasion": "relation!->occasion",
+        "contact": "relation!->contact",
+        "source": "select![manual|confirmed_speaker]",
+        "active": "boolean!=true"
+      }
+    },
+    "recording": {
+      "name": "录音",
+      "fields": {
+        "title": "text!;max_length=160",
+        "source": "select![microphone|file]",
+        "status": "select![queued|running|succeeded|failed|deleting]=queued",
+        "duration_ms": "integer!;min=1",
+        "attempts": "integer!=0;min=0",
+        "failure_code": "text;max_length=100",
+        "analysis_worker": "text;max_length=80",
+        "analysis_updated_at": "datetime",
+        "speakers_changed_at": "datetime",
+        "note_generation_template": "select![general|memo|conversation|lecture|minutes|sales|one_on_one|interview]=general",
+        "note_generation_status": "select![idle|queued|succeeded|failed]=idle",
+        "note_generation_attempt": "integer!=0;min=0",
+        "note_generation_next_batch": "integer!=0;min=0",
+        "note_generation_worker": "text;max_length=80",
+        "note_generation_requested_at": "datetime",
+        "note_generation_count": "integer!=0;min=0",
+        "note_generation_model_key": "text;max_length=64",
+        "note_generation_failure": "text;max_length=100",
+        "occasion": "relation->occasion",
+        "audio": "relation!->audio_asset;unique",
+        "recorded_at": "datetime",
+        "saved_at": "datetime!"
+      }
+    },
+    "note_generation_checkpoint": {
+      "name": "笔记生成批次暂存",
+      "capabilities": {
+        "read": false,
+        "create": false,
+        "update": false,
+        "delete": false
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "fields": {
+        "recording": "relation!->recording;unique",
+        "checkpoint_payload": "long_text!;sensitive;max_length=1048576",
+        "contact_refs": "long_text;max_length=1048576"
+      }
+    },
+    "recording_deletion": {
+      "name": "录音清理回执",
+      "capabilities": {
+        "read": true
+      },
+      "fields": {
+        "source_recording_id": "text!;unique;max_length=160",
+        "audio_asset_id": "text;max_length=160",
+        "audio_owner": "text;max_length=160",
+        "storage_key": "text;min_length=64;max_length=64",
+        "step": "integer!=0;min=0",
+        "sequence": "integer!=1;min=1",
+        "status": "select![deleting|complete]=deleting"
+      }
+    },
+    "audio_asset": {
+      "name": "录音资产",
+      "fields": {
+        "storage_key": "text!;max_length=64",
+        "original_format": "text!;max_length=100",
+        "source_sha256": "text!;max_length=64",
+        "source_bytes": "integer!;min=1",
+        "wav_format": "select![pcm_s16le_16k_mono]=pcm_s16le_16k_mono",
+        "wav_sha256": "text!;max_length=64",
+        "wav_bytes": "integer!;min=45",
+        "duration_ms": "integer!;min=1"
+      }
+    },
+    "recording_occasion_range": {
+      "name": "录音场合区间",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "fields": {
+        "recording": "relation!->recording",
+        "occasion": "relation!->occasion",
+        "start_ms": "integer!;min=0",
+        "end_ms": "integer!;min=1",
+        "active": "boolean!=true"
+      }
+    },
+    "analysis_job": {
+      "name": "转录任务",
+      "fields": {
+        "recording": "relation!->recording;unique",
+        "status": "select![queued|running|succeeded|failed]=queued",
+        "attempts": "integer!=0;min=0",
+        "created_on": "datetime!",
+        "audio_owner": "text!;max_length=160",
+        "failure_code": "text;max_length=100"
+      }
+    },
+    "transcript": {
+      "name": "录音转录",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "fields": {
+        "recording": "relation!->recording;unique",
+        "model_id": "text!;max_length=240",
+        "model_revision": "text!;max_length=100",
+        "inference_ms": "integer!;min=0",
+        "vad_model_id": "text!;max_length=240",
+        "vad_model_revision": "text!;max_length=100",
+        "punctuation_model_id": "text;max_length=240",
+        "punctuation_model_revision": "text;max_length=100",
+        "speaker_model_id": "text!;max_length=240",
+        "speaker_model_revision": "text!;max_length=100",
+        "speaker_clustering": "text!;max_length=100",
+        "batch_seconds": "integer!;min=1"
+      }
+    },
+    "speaker_assignment": {
+      "name": "说话人标注",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "unique_constraints": {
+        "recording_speaker": {
+          "fields": [
+            "recording",
+            "speaker_label"
+          ]
+        }
+      },
+      "fields": {
+        "recording": "relation!->recording",
+        "speaker_label": "text!;max_length=40",
+        "contact": "relation->contact",
+        "confirmed_match": "relation->speaker_voice_match",
+        "revision": "integer!;min=1"
+      }
+    },
+    "speaker_voice_match": {
+      "name": "说话人声纹比对",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "unique_constraints": {
+        "recording_voice_match_speaker": {
+          "fields": [
+            "recording",
+            "speaker_label"
+          ]
+        }
+      },
+      "fields": {
+        "recording": "relation!->recording",
+        "speaker_label": "text!;max_length=40",
+        "status": "select![queued|unknown|reference|review|candidate|failed|skipped]=queued",
+        "failure_code": "text;max_length=100",
+        "contact": "relation->contact",
+        "enrollment": "relation->voiceprint_enrollment",
+        "source_segment": "relation->transcript_segment",
+        "score": "number;min=-1;max=1",
+        "second_score": "number;min=-1;max=1",
+        "matched_samples": "integer;min=1",
+        "speaker_model_id": "text;max_length=240",
+        "speaker_model_revision": "text;max_length=100",
+        "match_profile": "text;max_length=120",
+        "review_threshold": "number;min=-1;max=1",
+        "candidate_threshold": "number;min=-1;max=1",
+        "match_margin": "number;min=0;max=2"
+      }
+    },
+    "voiceprint_enrollment": {
+      "name": "声纹登记",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "contact",
+        "relation_field": "contact"
+      },
+      "unique_constraints": {
+        "confirmed_source": {
+          "fields": [
+            "assignment",
+            "assignment_revision",
+            "consent_epoch"
+          ]
+        }
+      },
+      "fields": {
+        "recording": "relation->recording",
+        "retained_owner": "text;max_length=160",
+        "assignment": "relation->speaker_assignment",
+        "assignment_revision": "integer!;min=1",
+        "contact": "relation!->contact",
+        "consent_epoch": "integer!;min=1",
+        "authorized_at": "datetime!",
+        "status": "select![queued|registered|rejected|failed|cancelled]=queued",
+        "attempts": "integer!=1;min=1",
+        "failure_code": "text;max_length=100",
+        "source_segment": "relation->transcript_segment",
+        "occasion_range": "relation->recording_occasion_range",
+        "confirmation_default_occasion": "relation->occasion",
+        "start_ms": "integer;min=0",
+        "end_ms": "integer;min=1",
+        "speaker_model_id": "text;max_length=240",
+        "speaker_model_revision": "text;max_length=100",
+        "quality_revision": "text;max_length=100",
+        "voice_quality": "number;min=0;max=1",
+        "voiced_ms": "integer;min=1"
+      }
+    },
+    "voiceprint_embedding": {
+      "name": "声纹向量",
+      "capabilities": {
+        "read": false,
+        "create": false,
+        "update": false,
+        "delete": false
+      },
+      "fields": {
+        "enrollment": "relation!->voiceprint_enrollment;unique",
+        "vector_encoding": "select![aesgcm_l2_f32le_v1]",
+        "vector_f32le": "text!;sensitive;min_length=1064;max_length=4600"
+      }
+    },
+    "transcript_segment": {
+      "name": "转录片段",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "fields": {
+        "recording": "relation!->recording",
+        "transcript": "relation!->transcript",
+        "start_ms": "integer!;min=0",
+        "end_ms": "integer!;min=1",
+        "text": "long_text!;max_length=8000",
+        "speaker_label": "text;max_length=40",
+        "model_text": "long_text!;max_length=8000",
+        "model_speaker_label": "text;max_length=40",
+        "superseded": "boolean!=false",
+        "derived": "boolean!=false",
+        "confidence": "number;min=0;max=1"
+      }
+    },
+    "transcript_segment_origin": {
+      "name": "转录片段来源",
+      "capabilities": {
+        "read": true
+      },
+      "authorization_parent": {
+        "object_key": "recording",
+        "relation_field": "recording"
+      },
+      "unique_constraints": {
+        "segment_source": {
+          "fields": [
+            "segment",
+            "source_segment"
+          ]
+        }
+      },
+      "fields": {
+        "recording": "relation!->recording",
+        "segment": "relation!->transcript_segment",
+        "source_segment": "relation!->transcript_segment"
+      }
+    },
+    "context_source": {
+      "name": "Context Source",
+      "fields": {
+        "source_key": "text!;unique;max_length=80",
+        "name": "text!;max_length=120",
+        "kind": "select![external_agent|manual|automation]=external_agent",
+        "status": "select![active|paused]=active",
+        "description": "long_text;max_length=1000",
+        "last_synced_at": "integer;min=0"
+      }
+    },
+    "context_item": {
+      "name": "Context Item",
+      "fields": {
+        "source": "relation!->context_source",
+        "idempotency_key": "text!;unique;max_length=160",
+        "title": "text!;max_length=200",
+        "summary": "long_text!;max_length=4000",
+        "kind": "select![progress|blocker|lead|decision|signal]=signal",
+        "topic": "text;max_length=80",
+        "priority": "select![urgent|high|normal|low]=normal",
+        "status": "select![active|processed|archived]=active",
+        "linked_todo": "relation->todo_item",
+        "expires_at": "integer;min=0",
+        "synced_at": "integer!;min=0"
+      }
+    },
+    "todo_item": {
+      "name": "Todo Item",
+      "fields": {
+        "title": "text!;max_length=200",
+        "objective": "long_text;max_length=4000",
+        "status": "select![inbox|planned|in_progress|blocked|done|cancelled]=inbox",
+        "priority": "select![urgent|high|normal|low]=normal",
+        "parent_todo": "relation->todo_item",
+        "source_context": "relation->context_item",
+        "blocker_reason": "long_text;max_length=1000",
+        "due_at": "integer;min=0",
+        "completed_at": "integer;min=0",
+        "completion_summary": "long_text;max_length=2000",
+        "source_recording": "relation->recording",
+        "source_action_item": "relation->action_item"
+      }
+    },
+    "todo_progress_log": {
+      "name": "Todo Progress Log",
+      "fields": {
+        "todo": "relation!->todo_item",
+        "actor_kind": "select![user|work_agent|tool|scheduler]=user",
+        "from_status": "select![inbox|planned|in_progress|blocked|done|cancelled]=inbox",
+        "to_status": "select![inbox|planned|in_progress|blocked|done|cancelled]=planned",
+        "summary": "long_text!;max_length=2000",
+        "recorded_at": "integer!;min=0"
+      }
+    },
+    "recording_highlight": {
+      "name": "录音重点星标",
+      "fields": {
+        "recording": "relation!->recording",
+        "at_ms": "integer!;min=0",
+        "note": "text;max_length=200"
+      }
+    },
+    "memory_candidate": {
+      "name": "人物记忆候选",
+      "fields": {
+        "contact": "relation->contact",
+        "recording": "relation!->recording",
+        "segment": "relation!->transcript_segment",
+        "speaker_label": "text;max_length=60",
+        "category": "select![preference|commitment|decision|key_fact]=key_fact",
+        "content": "long_text!;max_length=800",
+        "quote": "long_text;max_length=800",
+        "start_ms": "integer!;min=0",
+        "end_ms": "integer!;min=0",
+        "confidence": "number;min=0;max=1",
+        "status": "select![pending|accepted|dismissed]=pending",
+        "confirmed_memory": "relation->person_memory",
+        "fingerprint": "text!;unique;max_length=128"
+      }
+    },
+    "commitment_item": {
+      "name": "结构化承诺与履约",
+      "fields": {
+        "contact": "relation->contact",
+        "recording": "relation->recording",
+        "segment": "relation->transcript_segment",
+        "linked_todo": "relation->todo_item",
+        "direction": "select![i_promised|they_promised|mutual]=i_promised",
+        "title": "text!;max_length=240",
+        "quote": "long_text;max_length=800",
+        "speaker_label": "text;max_length=60",
+        "start_ms": "integer;min=0",
+        "end_ms": "integer;min=0",
+        "due_at": "integer;min=0",
+        "status": "select![open|fulfilled|overdue|cancelled]=open",
+        "fulfilled_at": "integer;min=0",
+        "evidence_note": "long_text;max_length=500",
+        "fingerprint": "text;unique;max_length=128"
+      }
+    }
+  },
+  "roles": {
+    "recorder_admin": {
+      "name": "录音工作台管理员",
+      "field_permissions": [
+        {
+          "object_key": "person_memory",
+          "field_key": "content",
+          "read": true,
+          "write": true,
+          "export": false
+        },
+        {
+          "object_key": "recording_summary",
+          "field_key": "text",
+          "read": true,
+          "write": true,
+          "export": false
+        },
+        {
+          "object_key": "action_item",
+          "field_key": "text",
+          "read": true,
+          "write": true,
+          "export": false
+        }
+      ],
+      "permissions": [
+        "scene.read;owner",
+        "scene.create_label;owner",
+        "scene.edit_label;owner",
+        "occasion.read;owner",
+        "occasion.create_context;owner",
+        "occasion.edit_context;owner",
+        "occasion.set_participant;owner",
+        "contact.read;owner",
+        "contact.create_profile;owner",
+        "contact.edit_profile;owner",
+        "contact.archive;owner",
+        "contact.delete_profile;owner",
+        "contact_deletion.read;owner",
+        "contact.revoke_voice_consent;owner",
+        "contact.purge_revoked_voiceprints;owner",
+        "person_memory.read;owner",
+        "person_memory.create_confirmed;owner",
+        "person_memory.edit_confirmed;owner",
+        "person_memory.remove_confirmed;owner",
+        "recording.read;owner",
+        "report.query.execute;owner",
+        "transcript.read;owner",
+        "recording.delete_session;owner",
+        "recording_deletion.read;owner",
+        "recording.draft_note_entry;owner",
+        "recording.generate_note_drafts;owner",
+        "recording.review_note_entry;owner",
+        "recording.remove_note_entry;owner",
+        "recording.assign_occasion;owner",
+        "recording.edit_occasion_range;owner",
+        "recording.label_speaker;owner",
+        "recording.edit_transcript_text;owner",
+        "recording.reassign_segment_speaker;owner",
+        "recording.edit_transcript_layout;owner",
+        "recording.save_audio;owner",
+        "recording.retry_analysis;owner",
+        "audio_asset.read;owner",
+        "context_source.read;owner",
+        "context_source.create;owner",
+        "context_source.update;owner",
+        "context_source.delete;owner",
+        "context_item.read;owner",
+        "context_item.create;owner",
+        "context_item.update;owner",
+        "context_item.delete;owner",
+        "context_item.ingest;owner",
+        "context_item.update_status;owner",
+        "context_item.convert_to_todo;owner",
+        "todo_item.read;owner",
+        "todo_item.create;owner",
+        "todo_item.update;owner",
+        "todo_item.delete;owner",
+        "todo_item.create_personal;owner",
+        "todo_item.advance;owner",
+        "todo_item.sweep_overdue;owner",
+        "todo_progress_log.read;owner",
+        "todo_progress_log.create;owner",
+        "recording_highlight.read;owner",
+        "recording_highlight.create;owner",
+        "recording_highlight.delete;owner",
+        "memory_candidate.read;owner",
+        "memory_candidate.create;owner",
+        "memory_candidate.update;owner",
+        "memory_candidate.delete;owner",
+        "commitment_item.read;owner",
+        "commitment_item.create;owner",
+        "commitment_item.update;owner",
+        "commitment_item.delete;owner",
+        "integration.catalog.read;all",
+        "integration.connections.list;all",
+        "integration.connections.get;all",
+        "integration.connections.upsert;all",
+        "integration.connections.delete;all",
+        "integration.connections.disable;all",
+        "integration.connections.validate;all",
+        "integration.connections.test_operation;all",
+        "integration.connections.register_account;all",
+        "integration.connection_accounts.list;owner",
+        "integration.connection_accounts.get;owner",
+        "integration.connection_accounts.read;owner",
+        "integration.connection_accounts.test;owner",
+        "integration.connection_accounts.revoke;owner",
+        "integration.oauth_applications.list;all",
+        "integration.oauth_applications.upsert;all",
+        "integration.oauth_authorizations.options;owner",
+        "integration.oauth_authorizations.start;owner",
+        "integration.oauth_authorizations.complete;owner",
+        "integration.oauth_authorizations.get;owner",
+        "integration.secrets.list;all",
+        "integration.secrets.upsert;all",
+        "integration.secrets.rotate;all",
+        "integration.secrets.revoke;all",
+        "integration.webhook_subscriptions.list;all",
+        "integration.webhook_subscriptions.upsert;all",
+        "integration.webhook_subscriptions.disable;all",
+        "integration.webhook_subscriptions.delete;all"
+      ]
+    },
+    "external_sync_agent": {
+      "name": "External Sync Agent",
+      "permissions": [
+        "context_source.read;all",
+        "context_item.read;all",
+        "context_item.ingest;all",
+        "todo_item.read;all"
+      ]
+    },
+    "work_agent": {
+      "name": "Work Agent",
+      "permissions": [
+        "context_source.read;owner",
+        "context_item.read;owner",
+        "context_item.update_status;owner",
+        "context_item.convert_to_todo;owner",
+        "todo_item.read;owner",
+        "todo_item.create_personal;owner",
+        "todo_item.advance;owner",
+        "todo_progress_log.read;owner",
+        "recording.read;owner",
+        "transcript.read;owner",
+        "contact.read;owner",
+        "person_memory.read;owner",
+        "occasion.read;owner",
+        "scene.read;owner",
+        "recording_highlight.read;owner"
+      ]
+    },
+    "todo_scheduler_service": {
+      "name": "Todo Scheduler Service",
+      "audience": "service",
+      "assignment_mode": "system_managed",
+      "permissions": [
+        "todo_item.read;all",
+        "todo_item.sweep_overdue;all"
+      ]
+    }
+  },
+  "identity_profiles": {}
+}

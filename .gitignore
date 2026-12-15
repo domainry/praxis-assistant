@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.build/
+*.log
+/logs/
+__pycache__/
+.venv/
+node_modules/
+dist/
+tsconfig.tsbuildinfo
+data/*
+!data/audio/
+data/audio/*
+!data/audio/.gitkeep
+

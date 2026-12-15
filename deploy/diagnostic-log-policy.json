@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "features": [
+    "http_server",
+    "http_client",
+    "sql",
+    "redis",
+    "object_store",
+    "smtp",
+    "mqtt",
+    "filesystem",
+    "process",
+    "scanner"
+  ],
+  "http_content": false,
+  "sql_statement": false,
+  "max_content_bytes": 16384
+}
