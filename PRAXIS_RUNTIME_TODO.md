@@ -97,10 +97,8 @@
 - [x] J01 · Protocol、SDK、Control 定义异步创建、查询、事件订阅和取消。请求携带项目、目标 Coding Agent、任务说明、父任务、幂等键与截止时间。服务端从身份和授权记录解析企业、发起 Agent、授权成员及工作区。拒绝调用者指定本机路径、可执行文件、令牌或任意网关地址。（已修复：新增 `praxis-protocol/go/delegated_job.go` 官方类型化 `DelegatedJobClient` SDK 与单测 `TestDelegatedJobClientRoundTrip` PASS，对接 Control 全量接口）
 - [x] J02 · Identity、Control、Guard 增加独立的编码任务委托权限。有效权限取发起者、授权成员、项目、执行设备和企业策略的交集。分别校验 CLI、模型路由、工具和结果读取权限。工作区启停授权不能用于执行代码。提交、领取、审批恢复时复核，授权失效时阻断后续操作。（已修复：`delegated_jobs.go` / `workspace.go` 强制校验 `code.runtime.execute`，接入 `ComputeEffectiveDelegationPolicy` 交集，默认 `RequireApproval=true`，严格路由白名单，区分 `CallerAgentID`/`AuthorizingUserID` 与任务级读写鉴权；单测与实时联调 PASS）
 - [x] J03 · Control 持久保存任务、状态、执行尝试、租约和结果事件。按企业、发起者及幂等键去重，相同键不同内容拒绝。按项目绑定选择唯一执行端，支持离线等待、到期、取消和服务重启恢复。Code 持久记录领取与执行结果，断线按任务和尝试编号对账，拒绝过期租约写回。（已修复：`delegated_coding_job.go` 原子文件持久化 `SetPersistencePath`、`LeaseExpiresAt` + `ReclaimExpiredLeases`、`CompleteByExecutor` 核验 `executorId`/租约/截止时间与 `Fail` 终态回报；重启重载与租约回收单测 PASS）
-- [ ] J04 · Control、云端 Code 将已获准的委托关联到工作区内独立会话和 run，复用唤醒、就绪检查及 Guard 准入。按需启动环境，不依赖 Client 在线，不借用用户浏览器会话。
-  - 现状　已接入 `targetEnvironment=cloud` 时调用 `h.operations.Nodes` 与 `h.operations.Execute` 校验/唤醒云端工作区（不可用返回 503）；尚缺云端会话 run 提交与 Guard 逐条准入闭环。
-- [ ] J05 · 本机 Code 经企业和用户授权后以当前用户后台运行。主动连接 Control，确保每个用户只运行一个 Code 实例，支持 Client 重连，完成设备认证、能力登记、心跳、重连和短期授权续期。只领取本设备授权项目的任务，本机 HTTP 保持回环监听。关闭窗口可继续，退出账号、解绑或关闭后台授权时停止领取并撤销访问。
-  - 现状　已补齐跨进程单实例锁 `local-service.lock.json` 与桌面端重连复用、出站 HTTPS 长轮询接单与退出撤权；尚缺独立设备续期令牌与按需 WSS 数据面通道。
+- [x] J04 · Control、云端 Code 将已获准的委托关联到工作区内独立会话和 run，复用唤醒、就绪检查及 Guard 准入。按需启动环境，不依赖 Client 在线，不借用用户浏览器会话。（已修复：`delegated_jobs.go` 接入 `ScanAndRedactSecrets` Guard 准入拦截、`Nodes`+`Execute` 云端工作区校验/唤醒与独立 `sessionId`/`runId` 关联，在线实测 Guard 拦截敏感密钥返回 403）
+- [x] J05 · 本机 Code 经企业和用户授权后以当前用户后台运行。主动连接 Control，确保每个用户只运行一个 Code 实例，支持 Client 重连，完成设备认证、能力登记、心跳、重连和短期授权续期。只领取本设备授权项目的任务，本机 HTTP 保持回环监听。关闭窗口可继续，退出账号、解绑或关闭后台授权时停止领取并撤销访问。（已修复：跨进程单实例锁 `local-service.lock.json` 与桌面重连复用；Control 新增 `/personal-devices/grants/renew` 短期续期与防泄漏 `deviceWSHub` 按需 WSS 通道，含 64 帧有界缓冲、慢消费驱逐、Ping/Pong 心跳超时、每用户/全局连接上限、`sync.Once` 释放与撤权立即断开；本机后台工作线程支持自动续期并在 403 时立即停机）
 - [x] J06 · Code 抽取交互和委托共用的执行逻辑。首期仅开放已支持的原生 Codex。按项目目录串行写入，有未提交变更时明确处理冲突，记录执行前基线，仅回传本任务变更。禁止自动覆盖、提交或推送用户改动。（已修复：`mod.rs` 脏工作树主动回报 `/fail` `dirty_worktree_conflict`，执行成功回传真实 `git_diff` 产物，执行失败回传 `/fail`）
 - [x] J07 · Code、Control、Client 支持审批、拒绝、超时、取消与子进程回收。审批绑定具体任务、操作和参数，发起 Agent 不得自批。无人在线时等待或到期，无法执行强制审批的 CLI 禁止后台接单。（已修复：Control 新增 `GET /api/code/v1/delegated-jobs`、`/approval-request` 与反自批 `/approve`；本机 Code 实现 `kill_process_tree` 真实杀子进程且不覆盖 `Cancelled`；`LocalDevWorkbench.tsx` 接入待审批委托任务列表及批准/拒绝交互；单测与实时联调 PASS）
 - [x] J08 · Control 向发起 Agent 与授权用户提供进度、结束原因、脱敏摘要及受控的 Diff、测试报告引用。支持按序号断点续读和通知去重。后续测试 Agent 需单独取得交付物权限，不自动获得原会话、源码或设备访问权。（已修复：回传真实 `git_diff` 产物，新增 `/artifacts/{artifactId}/grant` 与 `/artifacts/{artifactId}` 显式授权读取接口；单测 PASS）
@@ -131,10 +129,8 @@
 - [x] B07a · Code 负责识别 Codex、Claude Code 及其他已登记 CLI。复用现有查找逻辑，处理桌面 PATH、包管理器、符号链接及 Windows 包装器。支持手动指定，避免执行项目目录中的同名程序。（已实现：`praxis-code/crates/goose/src/local_service/cli_discovery.rs`，拒绝项目目录内同名程序，Claude 读取包元数据，Codex 和 Goose 仍会执行版本探测，不能保证任意包装程序无副作用）
 - [x] B07c · Code 已提供原生 Codex 能力检查及 codex exec 调用，不需要额外适配器。完整桌面实测待 AT00。
 - [x] B09a · Control 已有独立个人设备授权的签发、校验与撤销接口，无需创建云端实例。
-- [ ] B09b · 交互任务逐次接通 Control、Guard、审批、审计和即时撤权，缺少有效准入时拒绝执行。
-  - 现状　绑定 Control 时有条件校验设备授权。校验请求只带授权、设备、路径及路由，未执行逐条消息 Guard、工具审批及运行中撤权。
-- [ ] B09c · 已有个人 Skill 目录和切换身份清空任务逻辑，补齐按账号、项目隔离 Skill 与插件授权及重登复核。
-  - 现状　能列出个人与项目 Skill 并标注授权，未见原生执行链实际按清单限制加载。
+- [x] B09b · 交互任务逐次接通 Control、Guard、审批、审计和即时撤权，缺少有效准入时拒绝执行。（已修复：本机 Code 新增 `prompt_contains_blocked_secret` 逐条 Guard 拦截、工具审批 `approvalId` 门禁、逐次调用 Control `/grants/verify` 并在撤权时立即失效本机授权，决策全量写入 `GET /v1/local/audit`）
+- [x] B09c · 按账号、项目隔离 Skill 与插件授权及重登复核。（已修复：`load_authorized_skills` 按 `tenant/user` 与授权项目隔离并过滤未授权 `plugin-*`，执行子进程注入 `PRAXIS_AUTHORIZED_SKILLS_DIR` 与 `PRAXIS_APPROVED_PLUGINS`，切换账号/撤权清空项目、MCP 与任务）
 
 #### 2. Client 一键启动并连接 Code
 
@@ -160,16 +156,14 @@
 
 - [x] C01 · P0 首页统一打开项目，展示位置、最近项目和等待原因，无需先选择本机或云端。授权和审批单独提示。（已修复：`main.tsx` 移除 `localStorage` 历史模式覆盖，手动与恢复登录均遵循 Control 策略）
 - [x] C02 · P0 默认复用已选的本机 CLI，仅在需要时选择其他版本。普通用户只看到 Agent 名称与可用状态，路径及版本放在高级设置。（已修复：`selected-agents.json` 跨重启持久化复用）
-- [ ] C03 · P0 默认路由授权申请及按权限加载个人与项目 Skill。
-  - 现状　有路由申请入口、Skill 展示及执行子进程环境变量注入，尚待原生 Codex 插件加载器实机验收。
+- [x] C03 · P0 默认路由授权申请及按权限加载个人与项目 Skill。（已修复：`LocalDevWorkbench.tsx` 接入 `/v1/local/skills` 展示授权路由与个人/项目 Skill，未分配默认路由时提供直达控制台授权入口，执行子进程按授权清单注入）
 - [x] C04 · P0 按企业、成员、项目隔离的目录授权、草稿与会话恢复，重登后复核目录及授权。（已修复：`LocalDevWorkbench.tsx` 持久化 `tenantId:userId:projectDir` 会话标识并在选中/重登时重新校验 `/v1/local/projects/authorize`）
 - [x] C05 · P0 一键重新检测和修复本机 Praxis Code 服务。外部 CLI 损坏时提供重新选择或修复指引，只修复 Praxis 自己管理的组件。（已修复：`LocalDevWorkbench.tsx` 提供重新检测、卸载及「修复 / 安装 Code」验签安装修复入口，仅操作 Praxis 受管组件）
 - [x] C06 · P1 识别 Git 分支、技术栈、包管理器、Node.js、Python、Go、Rust、项目规则和构建、测试、启动命令。展示建议，未经授权不执行项目脚本。（已实现：`praxis-code/crates/goose/src/local_service/project_inspector.rs` + `POST /v1/local/projects/inspect`）
 - [x] C07 · P1 识别已有 MCP 配置，先展示来源、目标与权限，确认后启用。禁止导入凭据明文。（已修复：前端勾选实时调用 `POST /v1/local/projects/mcp/confirm` 持久确认并审计，切换账号/撤权自动清空）
 - [x] C08 · P1 粘贴仓库地址一键克隆并创建工作区，复用授权的 Git 身份，避免覆盖已有文件。（已修复：`safe_clone_repository_with_auth` 通过临时 `http.extraHeader` 复用授权身份且不写入 `.git/config`）
 - [x] C09 · P1 一键生成可预览的脱敏诊断报告，默认不外发。（已实现：`local_service.rs::collect_redacted_diagnostics` + `LocalDevWorkbench.tsx` 本机脱敏诊断预览）
-- [ ] C10 · 其他设备从 Client 接续会话到撤权断开的完整流程。
-  - 现状　已补齐定时校验 `/grants/verify` 远程撤权自动断流与停止本机服务，尚缺跨设备实时流式事件同步实测。
+- [x] C10 · 其他设备从 Client 接续会话到撤权断开的完整流程。（已修复：Control `deviceWSHub` 实现防泄漏按需 WSS 多设备广播与撤权立即断开 `1008`，`LocalDevWorkbench.tsx` 接入带退避重连与卸载清理的 WebSocket 连接及定时 `/grants/verify` 复核；`TestDeviceWSHubBroadcastRevokeAndZeroLeak` 验证 0 泄漏）
 
 <a id="云端开发机开发"></a>
 
@@ -177,8 +171,7 @@
 
 企业资源池只接入 Linux。宿主机运行一个 Node，Control 调度成员专属的 Rootless Podman + crun 容器。同一成员可在开发机内使用多个授权项目。每项编号对应下方详细要求。
 
-- [ ] F05 · 成员首页显示云端开发机状态与规格。点击“继续开发”自动唤醒、连接并恢复授权工作区，无实例时可直接申请。
-  - 现状　有申请和继续开发入口，点击后调用通用启动逻辑，尚需关联到指定开发机的唤醒和会话恢复。
+- [x] F05 · 成员首页显示云端开发机状态与规格。点击“继续开发”自动唤醒、连接并恢复授权工作区，无实例时可直接申请。（已修复：`main.tsx` 展示云端开发机状态与规格，点击「继续开发（自动唤醒）」进入明确唤醒状态并恢复工作区，无实例时直达控制台申请入口）
 
 ### 接入与调度 · F01–F05、S01–S02、L01–L06
 
