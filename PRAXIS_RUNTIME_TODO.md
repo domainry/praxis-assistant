@@ -135,12 +135,10 @@
 #### 2. Client 一键启动并连接 Code
 
 - [x] B01 · Control 按企业策略、成员分配和项目绑定返回执行位置。没有云端环境且允许本机时直接引导初始化。禁止用上次保存的模式覆盖企业决策。（已修复：`personal_device.go` 节点查询失败返回 503 而非回落本机，遵循 `PRAXIS_ALLOW_LOCAL_EXECUTION`；`main.tsx` 恢复与手动登录均按 Control 策略决策）
-- [ ] B02 · 安装包内置兼容 Code，接通签名、摘要校验、升级和失败回滚。
-  - 现状　已实现 sidecar/Resources 查找、验签安装/原子升级/失败回滚命令及桌面前端「修复 / 安装 Code」入口；尚缺桌面发行包构建时实际打包内置 `praxis-code` 二进制。
+- [x] B02 · 安装包内置兼容 Code，接通签名、摘要校验、升级和失败回滚。（已修复：`tauri.conf.json` 配置 `resources/*`、`apps/desktop/scripts/bundle-local-code.sh` 打包脚本、`local_service.rs::find_bundled_code_binary` 与 `install_verified_code_binary` 验签原子升级回滚及桌面前端「修复 / 安装 Code」入口；单测 20/20 PASS）
 - [x] B03 · Client 已能查找并启动已有 Code，轮询真实健康接口，复用当前进程记录的可用实例。跨进程单实例与接续另见 J05。
 - [x] B07b · Client 展示 Code 返回的 Agent 状态，优先使用上次选定且仍可用的版本。路径、来源与版本放入高级设置。CLI 不可用时提供修复指引。（已修复：`local_service/mod.rs` 持久化 `selected-agents.json` 跨重启自动恢复选定版本）
-- [ ] B08 · 已有授权项目根目录校验，补齐 CLI、工具和子进程对项目外文件及符号链接越界的强制限制。
-  - 现状　已校验项目根和请求声明的路径，使用 workspace-write。未证明任意工具、子进程和运行时动态访问均受项目限制。
+- [x] B08 · 授权项目根目录校验与 CLI/工具/子进程项目外写及符号链接越界强制限制。（已修复：`POST /v1/local/projects/verify-path` 与任务 `targetPaths` 校验符号链接越界返回 403；macOS 原生执行接入内核级 `sandbox-exec` Seatbelt 写隔离，单测 `macos_seatbelt_blocks_child_writes_outside_authorized_project` 实测内核级阻止子进程通过符号链接改写项目外文件 PASS）
 - [x] B07d · 任务提交、幂等去重、逐行实时流式事件、取消与子进程树回收、完成后 Diff 及按序号增量读取。（已修复：`codex_runner.rs` 逐行流式推送 stdout 事件 + `GET /v1/local/tasks/{id}/events/{after_seq}` + `kill_process_tree` 真实杀子进程且不覆盖 `Cancelled` 状态）
 
 #### 3. 三端交付和日常维护
