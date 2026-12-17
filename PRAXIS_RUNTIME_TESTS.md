@@ -101,6 +101,7 @@ GOWORK=off go test ./internal/domain/runtimecontrol ./internal/httpapi/runtimeco
 - [x] [Codex Skill](evidence/runtime/20261217-codex-turn.txt) · 重建后 Codex 发现并使用用户 Skill，项目 Skill 限本工作区。生成使用本地模拟模型。
 - [x] [停机升配事务](evidence/runtime/20261217-upgrade-approval.txt) · Control 在同一 SQLite 事务内校验审批、预留增量和下发命令。撤销、并发重试和最后一步写入失败均通过测试。
 - [x] [升配状态](evidence/runtime/20261217-upgrade-approval.txt) · 已入队显示调整中。远端就绪且启动回执匹配当前租约、未过期后自动完成。已用模拟心跳和控制台组件验证。
+- [x] [本地 Docker Linux 云主机模拟实测](evidence/runtime/20261217-docker-linux-cloud-sim.txt) · 在 `alpine:3.23 --privileged`（Linux 7.0.14 aarch64，无 Docker Engine，预装 `openssh-server` + `podman 5.7.0` + `crun 1.28`）对接在线 `praxis-v014-control-1` 跑通 5 项实测：1) PKCE 获取 Control 令牌；2) 真实 `ssh-keyscan` 指纹固定 + 临时 Ed25519 SSH 探测 + Control `/pool/ssh-onboarding` 凭据归零；3) 双成员独立 UID（20001/20002）+ 10 MB 内核硬配额满盘 `ENOSPC`、互不干扰、跨账号 `0700` 拒读与清理恢复；4) 无 Docker 引擎的 `podman`/`crun` 环境核验；5) 在线 Control 7 平台多云配置、升配预留/重复 409/失败补偿 200、清理审计、告警去重与单次恢复、跨机迁移（跨租户 403 / 失败回滚 409 / 正常切换 200）全部通过。（注：本实测为本地 Linux 容器模拟，公有云真实账号侧 `S01–S08`/`D01–D05` 及物理机 XFS 仍按下方矩阵单独验收。）
 
 ### 拉起时间与性能
 

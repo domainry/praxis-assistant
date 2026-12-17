@@ -1,0 +1,10 @@
+=== Praxis Local Docker Linux Cloud-Host Simulation Acceptance ===
+Timestamp: 2026-12-17 10:58:03 +0800
+Control URL: http://127.0.0.1:31800
+Simulated Linux Host Container: praxis-cloud-host-sim (alpine:3.23 --privileged)
+[PASS] 1. Control PKCE Token Acquired (token=<REDACTED>)
+[PASS] 2. F01/S02 Real SSH Fingerprint Pinning & Onboarding -> fp=SHA256:DEal9t6wUq1sXVfJBeXZL/KDQ3Z0StrAGlrYl/GZTWo | Linux 7.0.14-linuxkit aarch64 | podman version 5.7.0 | crun version 1.28 | credentialsCleared=True
+[PASS] 3. Q01-Q04/L05 Real Linux Kernel Hard Quota (10MB/member) -> u1_ENOSPC=verified, u2_isolated_write=OK, cross_user_read=denied, cleanup_recovery=OK
+[PASS] 4. L01 Zero-Docker Linux Host Verified -> NO_DOCKER | crun version 1.28
+[PASS] 5. Live Control Pool Lifecycle -> 7_cloud_profiles=200, upgrade_reserve/dup/compensate=202/409/200, xfs_cleanup_audit=200, alert_dedup+single_recovery=PASS, migration_cross_tenant/rollback/commit=403/409/200
+=== ALL 5 DOCKER LINUX CLOUD-HOST SIMULATION CHECKS PASSED ===
