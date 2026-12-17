@@ -1,0 +1,28 @@
+    Finished `test` profile [unoptimized] target(s) in 0.67s
+
+running 1 test
+test runtime::identity_wire::fencing_revision_uses_digest_encoding ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2443 filtered out; finished in 0.01s
+
+=== RUN   TestGooseMemberIdentityWire
+
+running 1 test
+test runtime::identity_wire::member_identity_wire ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2443 filtered out; finished in 0.10s
+
+    goose_wire_test.go:168: DPoP renewal=1 model grant=1 Git rejection=1
+    goose_wire_test.go:191: Verified renewed owner, node and key binding, cross-tenant denial and revocation
+--- PASS: TestGooseMemberIdentityWire (0.12s)
+PASS
+ok  	github.com/domainry/praxis-identity/internal/runtimebindings/runtimeidentity	0.135s
+test result: ok. 23 passed; 0 failed; 1 ignored; 0 measured; 2420 filtered out; finished in 0.33s
+
+ok  	github.com/domainry/praxis-identity/internal/handlers/runtimeidentity	0.006s
+ok  	github.com/domainry/praxis-identity/internal/httpapi/runtimeidentity	0.035s
+ok  	github.com/domainry/praxis-identity/internal/runtimebindings/runtimeidentity	0.052s
+ok  	github.com/domainry/praxis-identity/internal/domain/runtimeidentity	0.008s
+    Checking goose v1.62.0 (/Users/tiger/Projects/praxis-code/crates/goose)
+    Checking goose-cli v1.62.0 (/Users/tiger/Projects/praxis-code/crates/goose-cli)
+    Finished `dev` profile [unoptimized] target(s) in 5.95s

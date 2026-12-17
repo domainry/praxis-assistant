@@ -1,0 +1,48 @@
+2026-12-17 Ubuntu 24.04 arm64 disposable VM, rootless Podman + crun and XFS. SQLite Go Control and Rust Node driver. TestLinuxApprovedMember with PRAXIS_LIMIT_DRIFT=yes. Alpine fixture with simulated session capability. No production Agent or cloud involved.
+6444aa1ad2904dae2a830bd0e84c0b3575380cfa96188bceff9e569fcb0e1c58  /tmp/pr-control-limits
+f5c52871dabc04c7fe5a6637b838feb4f4c7c1a141da3ab2a05580539d3e8a36  ../praxis-node/target/aarch64-unknown-linux-musl/debug/deps/praxis_node-99f79e916a7b11d0
+47e2afc0de3cd8bea5a73bbfc14e40d23ea2768af4a2337098fdf29921f71f32  ../praxis-node/tests/approved-member.sh
+95f39ec122d28d5d10f87ba4c5f0d8c7f718cfa269332efe73e48a3eec2c9ff9  ../praxis-node/tests/bootstrap-consumer.sh
+---
+        Control signed runtime.create -> Stopped, dedicated CPU 4
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        CPU quota drift stopped B after 2.15s
+        Restored and verified B cpu.max=100000 100000
+        Control acknowledged signed member limit alert after lost receipt
+        Control acknowledged signed stopped observation
+    sql_pool_wire_test.go:286: Control confirmed member limit alert without disk lock
+    sql_pool_wire_test.go:308: Restart queued, limit alert retained until verified
+    sql_pool_wire_test.go:118: Control accepted recovery while starting, without claiming session readiness
+        Read previous workspace, runtime and Skill markers inside restarted container
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        Restart used same disk and single reservation, rotated session secret and reported verified recovery
+        XFS write rejected: ENOSPC
+        Member stopped and signed pressure level 100 acknowledged
+        Member stopped and signed pressure level 0 acknowledged
+        Control acknowledged signed stopped observation
+    sql_pool_wire_test.go:316: Verified restart cleared limit alert, later disk stop independent
+--- PASS: TestLinuxApprovedMember (18.49s)
+---
+        Control signed runtime.create -> Stopped, dedicated CPU 4
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        CPU quota drift stopped B after 2.37s
+        Restored and verified B cpu.max=100000 100000
+        Control acknowledged signed member limit alert after lost receipt
+        Control acknowledged signed stopped observation
+    sql_pool_wire_test.go:286: Control confirmed member limit alert without disk lock
+    sql_pool_wire_test.go:308: Restart queued, limit alert retained until verified
+    sql_pool_wire_test.go:118: Control accepted recovery while starting, without claiming session readiness
+        Read previous workspace, runtime and Skill markers inside restarted container
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        Restart used same disk and single reservation, rotated session secret and reported verified recovery
+        XFS write rejected: ENOSPC
+        Member stopped and signed pressure level 100 acknowledged
+        Member stopped and signed pressure level 0 acknowledged
+        Control acknowledged signed stopped observation
+    sql_pool_wire_test.go:316: Verified restart cleared limit alert, later disk stop independent
+--- PASS: TestLinuxApprovedMember (17.42s)
+Local SQLite owner fence and wire regression
+test state::tests::only_newer_owner_fence_retires_unacknowledged_limit_events ... ok
+test result: ok. 99 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.13s
+--- PASS: TestSQLitePoolNodeWire (0.21s)
+--- PASS: TestVolumeLockIsMemberScopedAcrossNodesAndWorkspaces (0.02s)

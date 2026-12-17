@@ -1,0 +1,60 @@
+2026-12-17 Ubuntu 24.04 arm64 disposable VM, Rootless Podman + crun, XFS. Node unit test binary built with Linux musl. Alpine test consumer. Session capability simulated in separate Control approval regression.
+The drift fixture only reduces CPU quota for the second account (100000 -> 50000 per 100000) and restores it. The first account was already stopped on disk exhaustion.
+df20f7fb6cd5236242a4431a33efd6260773f83a86aa68cca02c8dc222310a4e  src/state/member_audit.rs
+55b3b3286df4b64154368cf31be32ffe713f1a0054fc9d95831bc7daa34840e1  src/docker/member_space.rs
+4be508a81a2b770976f6693eed0e24c1b6c99845ff095be9bcabbd6c4799c057  src/state/member_gate_tests.rs
+0f977f34bff524df47bc377d25c625dfa0ae443fd22250323019ccc21aed2d6c  tests/dual-members.py
+76a9e6cd30a86d08fee587f5105a07aa167448680d9b41527889e4b72e63c14f  target/aarch64-unknown-linux-musl/debug/deps/praxis_node-99f79e916a7b11d0
+
+running 1 test
+test state::member_audit::tests::requires_unique_unprivileged_local_member ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 105 filtered out; finished in 0.00s
+
+
+running 2 tests
+test state::cgroup::tests::reads_per_runtime_cgroup_cpu_memory_oom_and_io_usage ... ok
+test state::cgroup::tests::rejects_drift_and_missing_controllers ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.00s
+
+running 1 test
+Preflight XFS, member gate and host firewall passed. Wrong node rejected.
+Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+All three persistent directories spend the same 64 MiB XFS quota
+Temporary writes charged to member memory, XFS free blocks unchanged
+Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+member uid=1007 CPU=3 quota=100000/100000 memory=268435456 swap=0 pids=128 burst=0
+member uid=1008 CPU=4 quota=100000/100000 memory=1073741824 swap=0 pids=128 burst=0
+Both host member accounts denied read access to the peer fixture
+uid=1007 elapsed=5.17s charged=4.99 CPU seconds
+uid=1008 elapsed=5.17s charged=5.03 CPU seconds
+member uid=1007 CPU=3 quota=100000/100000 memory=268435456 swap=0 pids=128 burst=0
+uid=1007 memory pressure kills=[target,peer]=[1, 0] slice_peak=268435456 peer_writes=1
+member uid=1008 CPU=4 quota=100000/100000 memory=1073741824 swap=0 pids=128 burst=0
+uid=1008 memory pressure kills=[target,peer]=[1, 0] slice_peak=1073741824 peer_writes=2
+XFS write rejected: ENOSPC
+member A stopped on disk exhaustion, peer writes=5
+Node persisted disk lock and recovery only for member A
+Node stopped only the exhausted member, both resource reservations retained
+member uid=1008 CPU=4 quota=100000/100000 memory=1073741824 swap=0 pids=128 burst=0
+CPU quota drift stopped B after 1.89s
+Restored and verified B cpu.max=100000 100000
+Node recorded B stopped without spurious disk events or releasing reservations
+test state::tests::member_gate_tests::signed_allocation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 105 filtered out; finished in 19.13s
+Subsequent Control regression on the same host, without resetting member state
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #2 level=0 bytes_free=67096576 inodes_free=16373 locked=false
+        Control signed runtime.create -> Stopped, dedicated CPU 4
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        Member stopped and signed pressure level 100 acknowledged
+        Member stopped and signed pressure level 0 acknowledged
+        Control acknowledged signed stopped observation
+        Host verified member uid 1008 CPU 4, 1 GiB RAM, 128 PIDs, 64 MiB quota, Skill file persisted
+    sql_pool_wire_test.go:266: Approved assignment projected in Control, state=stopped, cpu=1 memory=1073741824 disk=67108864
+--- PASS: TestLinuxApprovedMember (10.24s)
+PASS
+test result: ok. 98 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.15s

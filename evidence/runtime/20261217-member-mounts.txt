@@ -1,0 +1,113 @@
+Disposable Ubuntu VM, SQLite Control + signed Node commands, simulated session capability and Alpine bootstrap consumer, 64 MiB XFS project quota.
+Linux 6.8.0-155-generic aarch64 GNU/Linux
+podman version 4.9.3
+crun version 1.14.1
+222fd09484429e57c06b03fe9dda6439558a250230db815413f3b349f7e7c6c7  member-worker.py
+268fe122d093e13198f72b7d43488bef2ba23c4cf917fccc5161e289cd95ee67  bootstrap-consumer.sh
+511c6bb28303f89f68a0a22677f37d1a6dfe201cf6cc9f3fa120e642878fe86b  control-approval2
+e3b7c0ffd8238d13cc008abece7c77ffd8ee06dd370cc2656cb31228f818fcea  gate-test
+222fd09484429e57c06b03fe9dda6439558a250230db815413f3b349f7e7c6c7  /usr/local/bin/praxis-member-worker
+Python policy regression tests with synthetic mount and quota data
+test_bind_sources_and_flags (__main__.MemberMounts.test_bind_sources_and_flags) ... ok
+test_drift (__main__.MemberMounts.test_drift) ... ok
+test_equal_size_different_project_or_missing_inheritance (__main__.MemberMounts.test_equal_size_different_project_or_missing_inheritance) ... ok
+test_kernel_mounts (__main__.MemberMounts.test_kernel_mounts) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+Fresh container using retained data
+praxis-runtime-approved-runtime
+
+running 1 test
+test docker::config::pool_tests::pool_pins_identity_separately_from_general_egress ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.01s
+
+=== RUN   TestLinuxApprovedMember
+2026/12/17 03:33:34 WARN node request rejected error="node authentication failed"
+2026/12/17 03:33:34 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:241:
+        running 1 test
+        Linux measured 2000 CPU millis, 6193745920 memory bytes and 7449083904 XFS bytes; session capability simulated
+        test control::pool_registration_smoke ... ok
+
+        test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.02s
+
+2026/12/17 03:33:34 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:246: Monitor-only heartbeat received no queued create or start
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #2 level=0 bytes_free=67096576 inodes_free=16373 locked=false
+    sql_pool_wire_test.go:247: Praxis Runtime host firewall installed
+        Created symlink /etc/systemd/system/sockets.target.wants/praxis-member.socket → /etc/systemd/system/praxis-member.socket.
+
+        running 1 test
+        Linux measured 2000 CPU millis, 6193745920 memory bytes and 7449083904 XFS bytes; session capability simulated
+        Control signed runtime.create -> Stopped, dedicated CPU 4
+        All three persistent directories spend the same 64 MiB XFS quota
+        All three persistent directories spend the same 64 MiB XFS quota
+        Temporary writes charged to member memory, XFS free blocks unchanged
+        Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        XFS write rejected: ENOSPC
+        Member stopped and signed pressure level 100 acknowledged
+        Member stopped and signed pressure level 0 acknowledged
+        Control acknowledged signed stopped observation
+        test control::pool_registration_smoke ... ok
+
+        test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 9.69s
+
+        Host verified member uid 1008 CPU 4, 1 GiB RAM, 128 PIDs, 64 MiB quota, Skill file persisted
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-member.socket".
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-worker-0aad133c7a8e669866d404cd29e1d777662c6513ce98e80f1aa98f365eed774e.socket".
+    sql_pool_wire_test.go:266: Approved assignment projected in Control, state=stopped, cpu=1 memory=1073741824 disk=67108864
+--- PASS: TestLinuxApprovedMember (10.79s)
+PASS
+Reuse previously stopped container
+
+running 1 test
+test docker::config::pool_tests::pool_pins_identity_separately_from_general_egress ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.01s
+
+=== RUN   TestLinuxApprovedMember
+2026/12/17 03:33:49 WARN node request rejected error="node authentication failed"
+2026/12/17 03:33:49 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:241:
+        running 1 test
+        Linux measured 2000 CPU millis, 6193745920 memory bytes and 7449083904 XFS bytes; session capability simulated
+        test control::pool_registration_smoke ... ok
+
+        test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.02s
+
+2026/12/17 03:33:49 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:246: Monitor-only heartbeat received no queued create or start
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #2 level=0 bytes_free=67096576 inodes_free=16373 locked=false
+    sql_pool_wire_test.go:247: Praxis Runtime host firewall installed
+        Created symlink /etc/systemd/system/sockets.target.wants/praxis-member.socket → /etc/systemd/system/praxis-member.socket.
+
+        running 1 test
+        Linux measured 2000 CPU millis, 6193745920 memory bytes and 7449083904 XFS bytes; session capability simulated
+        Control signed runtime.create -> Stopped, dedicated CPU 4
+        All three persistent directories spend the same 64 MiB XFS quota
+        Temporary writes charged to member memory, XFS free blocks unchanged
+        Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        XFS write rejected: ENOSPC
+        Member stopped and signed pressure level 100 acknowledged
+        Member stopped and signed pressure level 0 acknowledged
+        Control acknowledged signed stopped observation
+        test control::pool_registration_smoke ... ok
+
+        test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 9.57s
+
+        Host verified member uid 1008 CPU 4, 1 GiB RAM, 128 PIDs, 64 MiB quota, Skill file persisted
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-member.socket".
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-worker-0aad133c7a8e669866d404cd29e1d777662c6513ce98e80f1aa98f365eed774e.socket".
+    sql_pool_wire_test.go:266: Approved assignment projected in Control, state=stopped, cpu=1 memory=1073741824 disk=67108864
+--- PASS: TestLinuxApprovedMember (10.73s)
+PASS

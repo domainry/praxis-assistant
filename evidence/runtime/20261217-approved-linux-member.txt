@@ -1,0 +1,36 @@
+=== RUN   TestLinuxApprovedMember
+2026/12/17 02:06:34 WARN node request rejected error="node authentication failed"
+2026/12/17 02:06:34 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:241:
+        running 1 test
+        Linux measured 2000 CPU millis, 6193745920 memory bytes and 7449083904 XFS bytes; session capability simulated
+        test control::pool_registration_smoke ... ok
+
+        test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out; finished in 0.02s
+
+2026/12/17 02:06:34 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:246: Monitor-only heartbeat received no queued create or start
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #2 level=0 bytes_free=67096576 inodes_free=16373 locked=false
+    sql_pool_wire_test.go:247: Praxis Runtime host firewall installed
+        Created symlink /etc/systemd/system/sockets.target.wants/praxis-member.socket → /etc/systemd/system/praxis-member.socket.
+
+        running 1 test
+        Linux measured 2000 CPU millis, 6193745920 memory bytes and 7449083904 XFS bytes; session capability simulated
+        Control signed runtime.create -> Stopped, dedicated CPU 4
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        XFS write rejected: ENOSPC
+        Member stopped and signed pressure level 100 acknowledged
+        Member stopped and signed pressure level 0 acknowledged
+        Control acknowledged signed stopped observation
+        test control::pool_registration_smoke ... ok
+
+        test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out; finished in 8.47s
+
+        Host verified member uid 1008 CPU 4, 1 GiB RAM, 128 PIDs, 64 MiB quota, Skill file persisted
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-member.socket".
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-worker-0aad133c7a8e669866d404cd29e1d777662c6513ce98e80f1aa98f365eed774e.socket".
+    sql_pool_wire_test.go:266: Approved assignment projected in Control, state=stopped, cpu=1 memory=1073741824 disk=67108864
+--- PASS: TestLinuxApprovedMember (9.64s)
+PASS

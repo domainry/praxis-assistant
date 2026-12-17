@@ -1,0 +1,35 @@
+test-member-container.sh with PRAXIS_CONTROL_RELAY_TEST, PRAXIS_GUARD_TEST and Codex checks enabled. Linux test binaries, private TMPDIR, umask 077.
+Injected verified runtime and node registry, workload grants, loopback HTTP/WS, test dispatch. Alpine container, local Responses fixture. Not production acceptance.
+Linux aarch64
+podman version 4.9.3
+crun version 1.14.1
+21fa5df95e7d3dc9a30397c6f0713cd82a0dc3b7e93ee8f46aec0ba796d45dd2  pr-ctrl-wire
+37e7e1b72aafb8d5b3adcf33aa2b66dae23f3998d23d9d08d9c6cf9755d26e10  pr-guard-test
+b9d565d4133e17533d800aa83286be7ad569db2686dfc32826322c5abcd5ac90  pr-guard-sdk
+f8fb9e59f243ad2242188d6edf754b40462a687d1910c5c642788ffaabb8b3fd  pr-identity-turn
+2f66492a42c502fa5d6a79aba4c48dd13f03e152b64bf4d1137529ac6cdb575e  pr-relay
+100681b92f05eff6c7096c3d220dd39186912323b422df2f4f0ee71b34a19812  pr-goose
+28c24ad7fb3bf29c95cd66a12e72d2219f06170efefae8b02002ceb50e2866b9  pr-codex
+c24c085c5ddef629cd626f4350e4d034a1c553ca91bf1f5a40a9c1021bbacfdc  praxis_node-99f79e916a7b11d0
+195353a6763b3efd47bc0ca46a299e6b7707a00ae9e0ec5939f7b5307bf5bf09  test-member-container.sh
+=== RUN   TestGooseMemberContainer
+    goose_wire_test.go:182: Control exchanged its workload key and issued a workspace connection with Identity-signed node and client tickets; foreign owner denied
+    goose_wire_test.go:182: Guard SQLite evaluated messages and withheld token for blocked input. SDK through Relay and Node: Goose rejected missing, foreign tenant, foreign user and changed content without advancing revision; accepted matching signed prompt and rejected replay after revision advanced
+    goose_wire_test.go:182: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:182: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (4.72s)
+PASS
+=== RUN   TestGooseMemberContainer
+    goose_wire_test.go:182: Control exchanged its workload key and issued a workspace connection with Identity-signed node and client tickets; foreign owner denied
+    goose_wire_test.go:182: Guard SQLite evaluated messages and withheld token for blocked input. SDK through Relay and Node: Goose rejected missing, foreign tenant, foreign user and changed content without advancing revision; accepted matching signed prompt and rejected replay after revision advanced
+    goose_wire_test.go:182: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:182: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (4.94s)
+PASS
+=== RUN   TestGooseMemberContainer
+    goose_wire_test.go:182: Control exchanged its workload key and issued a workspace connection with Identity-signed node and client tickets; foreign owner denied
+    goose_wire_test.go:182: Guard SQLite evaluated messages and withheld token for blocked input. SDK through Relay and Node: Goose rejected missing, foreign tenant, foreign user and changed content without advancing revision; accepted matching signed prompt and rejected replay after revision advanced
+    goose_wire_test.go:182: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:182: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (4.89s)
+PASS

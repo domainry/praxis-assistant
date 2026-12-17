@@ -1,0 +1,20 @@
+OS=macOS arch=aarch64 version=1.62.0 pid=93702
+startup_to_health_ms=144.6 idle_rss_mib=40.33
+unauth_health_status=401 (PASS)
+cli_discovery_ms=3339.9 codex_readiness=ready codex_version=codex-cli 0.146.0 codex_source=nvm claude_readiness=discovered
+project_inspect=PASS techStack=['Node.js'] skills=['demo-skill'] mcp_redacted=True
+trojan_in_project_status=400 (PASS)
+revoked_project_task_status=403 (PASS)
+graceful_shutdown_rc=0 (PASS)
+
+AT09/AT13 5-round macOS aarch64 benchmark (goose v1.62.0 dev, codex=codex-cli 0.146.0):
+  startup_to_health: median=644.5ms p95=819.3ms min=550.8ms max=819.3ms samples=[819.3, 644.5, 550.8, 566.4, 800.8] (target <= 3000ms)
+  cold_cli_discovery: median=3013.7ms p95=3457.0ms min=2851.4ms max=3457.0ms samples=[3457.0, 3071.2, 2851.4, 2895.9, 3013.7] (target <= 2000ms)
+  warm_cli_discovery: median=2893.0ms p95=3434.6ms min=2765.0ms max=3434.6ms samples=[2889.1, 2893.0, 2765.0, 3434.6, 3139.2]
+  idle_rss_mib: median=160.56 MiB range=160.25..162.44 MiB
+
+AT09/AT13 5-round macOS aarch64 benchmark (AFTER safe_probe_version fix, goose v1.62.0 dev, codex=codex-cli 0.146.0):
+  startup_to_health: median=598.9ms p95=3965.9ms min=565.5ms max=3965.9ms samples=[3965.9, 600.9, 565.5, 565.6, 598.9] (target <= 3000ms)
+  cold_cli_discovery: median=78.4ms p95=430.5ms min=71.3ms max=430.5ms samples=[430.5, 71.3, 73.7, 78.4, 103.2] (target <= 2000ms)
+  warm_cli_discovery: median=2.6ms p95=2.9ms min=2.4ms max=2.9ms samples=[2.5, 2.6, 2.4, 2.6, 2.9]
+  idle_rss_mib: median=160.47 MiB range=160.02..161.97 MiB

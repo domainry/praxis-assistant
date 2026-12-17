@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -14,11 +15,11 @@ import (
 )
 
 var (
-	ErrForbidden          = errors.New("knowledge access forbidden")
-	ErrUnauthenticated    = errors.New("push credential invalid or revoked")
-	ErrConflict           = errors.New("resource conflict or duplicate claim")
-	ErrNotFound           = errors.New("knowledge resource not found")
-	ErrInvalid            = errors.New("invalid knowledge request")
+	ErrForbidden       = errors.New("knowledge access forbidden")
+	ErrUnauthenticated = errors.New("push credential invalid or revoked")
+	ErrConflict        = errors.New("resource conflict or duplicate claim")
+	ErrNotFound        = errors.New("knowledge resource not found")
+	ErrInvalid         = errors.New("invalid knowledge request")
 )
 
 const (
@@ -48,18 +49,18 @@ type KnowledgeSpace struct {
 }
 
 type KnowledgeSource struct {
-	ID              string `json:"id"`
-	TenantID        string `json:"tenant_id"`
-	SpaceID         string `json:"space_id"`
-	Kind            string `json:"kind"` // feishu | filez | api_push | personal
-	OwnerUserID     string `json:"owner_user_id,omitempty"`
-	Name            string `json:"name"`
-	SecretRef       string `json:"secret_ref,omitempty"`
-	ScanScope       string `json:"scan_scope,omitempty"`
-	SyncStatus      string `json:"sync_status"` // idle | syncing | synced | failed | paused
-	Status          string `json:"status"`      // active | revoked
-	Revision        int64  `json:"revision"`
-	UpdatedAt       int64  `json:"updated_at"`
+	ID          string `json:"id"`
+	TenantID    string `json:"tenant_id"`
+	SpaceID     string `json:"space_id"`
+	Kind        string `json:"kind"` // feishu | filez | api_push | personal
+	OwnerUserID string `json:"owner_user_id,omitempty"`
+	Name        string `json:"name"`
+	SecretRef   string `json:"secret_ref,omitempty"`
+	ScanScope   string `json:"scan_scope,omitempty"`
+	SyncStatus  string `json:"sync_status"` // idle | syncing | synced | failed | paused
+	Status      string `json:"status"`      // active | revoked
+	Revision    int64  `json:"revision"`
+	UpdatedAt   int64  `json:"updated_at"`
 }
 
 type KnowledgeDocument struct {
@@ -200,9 +201,10 @@ func (s *Store) initSchema() error {
 			updated_at_ms INTEGER NOT NULL,
 			UNIQUE(tenant_id, source_id, external_doc_id)
 		)`,
-		`CREATE TABLE IF NOT EXISTS knowledge_write_receipts (
+		`CREATE TABLE IF NOT EXISTS knowledge_document_commands (
 			tenant_id TEXT NOT NULL,
 			command_id TEXT NOT NULL,
+            request_digest TEXT NOT NULL,
 			document_id TEXT NOT NULL,
 			action TEXT NOT NULL,
 			new_version INTEGER NOT NULL,
@@ -274,11 +276,17 @@ func (s *Store) CreateSource(src KnowledgeSource) (KnowledgeSource, error) {
 	if src.TenantID == "" || src.SpaceID == "" || src.Name == "" {
 		return KnowledgeSource{}, ErrInvalid
 	}
-	var spaceTenant string
-	if err := s.db.QueryRow(`SELECT tenant_id FROM knowledge_spaces WHERE id = ?`, src.SpaceID).Scan(&spaceTenant); err != nil {
+	var spaceTenant, spaceKind, spaceOwner, status string
+	if err := s.db.QueryRow(`SELECT tenant_id, kind, owner_user_id, status FROM knowledge_spaces WHERE id = ?`, src.SpaceID).Scan(&spaceTenant, &spaceKind, &spaceOwner, &status); err != nil {
 		return KnowledgeSource{}, ErrNotFound
 	}
-	if spaceTenant != src.TenantID {
+	if spaceTenant != src.TenantID || status != "active" {
+		return KnowledgeSource{}, ErrForbidden
+	}
+	if src.Kind == SourceKindPersonal && strings.TrimSpace(src.OwnerUserID) == "" {
+		return KnowledgeSource{}, ErrInvalid
+	}
+	if spaceKind == SpaceKindPersonal && (src.Kind != SourceKindPersonal || src.OwnerUserID != spaceOwner) {
 		return KnowledgeSource{}, ErrForbidden
 	}
 	src.ID = newID("ksrc")
@@ -316,31 +324,6 @@ func (s *Store) RevokeSourcePermission(tenantID, sourceID, userID, permission st
 		WHERE tenant_id = ? AND source_id = ? AND user_id = ? AND (? = '' OR permission = ?)
 	`, time.Now().UTC().UnixMilli(), tenantID, sourceID, userID, permission, permission)
 	return err
-}
-
-func (s *Store) hasSourcePermission(tenantID, sourceID, userID, requiredPerm string) bool {
-	var kind, owner, status string
-	if err := s.db.QueryRow(`SELECT kind, owner_user_id, status FROM knowledge_sources WHERE id = ? AND tenant_id = ?`, sourceID, tenantID).
-		Scan(&kind, &owner, &status); err != nil || status != "active" {
-		return false
-	}
-	// K03: Personal source is strictly isolated to its owner
-	if kind == SourceKindPersonal {
-		return owner != "" && owner == userID
-	}
-	var count int
-	if requiredPerm == PermRead {
-		_ = s.db.QueryRow(`
-			SELECT COUNT(1) FROM knowledge_source_permissions
-			WHERE tenant_id = ? AND source_id = ? AND user_id = ? AND permission IN ('read','write') AND status = 'active'
-		`, tenantID, sourceID, userID).Scan(&count)
-	} else {
-		_ = s.db.QueryRow(`
-			SELECT COUNT(1) FROM knowledge_source_permissions
-			WHERE tenant_id = ? AND source_id = ? AND user_id = ? AND permission = 'write' AND status = 'active'
-		`, tenantID, sourceID, userID).Scan(&count)
-	}
-	return count > 0
 }
 
 // --- K03: Enterprise API Push Credentials & Idempotent Document Push ---
@@ -434,47 +417,34 @@ func (s *Store) UpsertDocument(tenantID, sourceID, externalDocID, title, content
 
 // --- K04: Permission-Enforced Search, Original Document Read, Citation & Download ---
 
-func (s *Store) hasDocumentPermission(tenantID, docID, sourceID, userID, requiredPerm string) bool {
-	// K03: Personal spaces/sources are STRICTLY owner-only — per-document ACL rows can NEVER grant another user access or lock out the owner!
-	var spaceKind, spaceOwner, srcKind, srcOwner string
-	if err := s.db.QueryRow(`
-		SELECT sp.kind, sp.owner_user_id, src.kind, src.owner_user_id
-		FROM knowledge_sources src
-		JOIN knowledge_spaces sp ON sp.id = src.space_id AND sp.tenant_id = src.tenant_id
-		WHERE src.id = ? AND src.tenant_id = ?
-	`, sourceID, tenantID).Scan(&spaceKind, &spaceOwner, &srcKind, &srcOwner); err != nil {
-		return false
-	}
-	if spaceKind == SpaceKindPersonal || srcKind == SourceKindPersonal {
-		owner := spaceOwner
-		if owner == "" {
-			owner = srcOwner
-		}
-		return owner != "" && userID == owner
-	}
+type permissionReader interface {
+	QueryRow(string, ...any) *sql.Row
+}
 
-	// K02: If per-document ACL rows exist for this document (including __acl_empty__ sentinel),
-	// enforce strictly per-document ACL — source-level grant CANNOT bypass, and DB errors fail closed!
-	var docACLCount int
-	if err := s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID).Scan(&docACLCount); err != nil {
+func (s *Store) hasDocumentPermission(tenantID, docID, sourceID, userID, requiredPerm string) bool {
+	return documentAllowed(s.db, tenantID, docID, sourceID, userID, requiredPerm)
+}
+
+// Evaluate ownership and permissions in one snapshot. A document ACL replaces
+// source grants, but cannot override an inactive source or space.
+func documentAllowed(reader permissionReader, tenantID, docID, sourceID, userID, requiredPerm string) bool {
+	if userID == "" || (requiredPerm != PermRead && requiredPerm != PermWrite) {
 		return false
 	}
-	if docACLCount > 0 {
-		var matched int
-		var err error
-		if requiredPerm == PermRead {
-			err = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission IN ('read','write')`,
-				tenantID, docID, userID).Scan(&matched)
-		} else {
-			err = s.db.QueryRow(`SELECT COUNT(1) FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ? AND user_id = ? AND permission = 'write'`,
-				tenantID, docID, userID).Scan(&matched)
-		}
-		if err != nil {
-			return false
-		}
-		return matched > 0
-	}
-	return s.hasSourcePermission(tenantID, sourceID, userID, requiredPerm)
+	var allowed bool
+	err := reader.QueryRow(`SELECT CASE
+        WHEN sp.kind='personal' THEN sp.owner_user_id=?4 AND src.kind='personal' AND src.owner_user_id=?4
+        WHEN src.kind='personal' THEN src.owner_user_id=?4
+        WHEN EXISTS (SELECT 1 FROM knowledge_document_permissions WHERE tenant_id=?1 AND doc_id=?2)
+        THEN EXISTS (SELECT 1 FROM knowledge_document_permissions WHERE tenant_id=?1 AND doc_id=?2 AND user_id=?4 AND permission IN ('write',?5))
+        ELSE EXISTS (SELECT 1 FROM knowledge_source_permissions WHERE tenant_id=?1 AND source_id=?3 AND user_id=?4 AND status='active' AND permission IN ('write',?5))
+        END
+        FROM knowledge_documents d
+        JOIN knowledge_sources src ON src.id=d.source_id AND src.tenant_id=d.tenant_id
+        JOIN knowledge_spaces sp ON sp.id=src.space_id AND sp.tenant_id=src.tenant_id
+        WHERE d.tenant_id=?1 AND d.id=?2 AND src.id=?3 AND src.status='active' AND sp.status='active'`,
+		tenantID, docID, sourceID, userID, requiredPerm).Scan(&allowed)
+	return err == nil && allowed
 }
 
 func (s *Store) SearchDocuments(tenantID, userID, query string) ([]SearchHit, error) {
@@ -546,32 +516,44 @@ func (s *Store) UpdateDocumentWithReceipt(tenantID, userID, commandID, docID, ne
 	if commandID == "" {
 		return WriteReceipt{}, ErrInvalid
 	}
-	// Check idempotent receipt first
-	var existing WriteReceipt
-	err := s.db.QueryRow(`SELECT command_id, document_id, action, new_version, executed_at_ms FROM knowledge_write_receipts WHERE tenant_id = ? AND command_id = ?`,
-		tenantID, commandID).Scan(&existing.CommandID, &existing.DocumentID, &existing.Action, &existing.NewVersion, &existing.ExecutedAt)
-	if err == nil {
-		existing.Replayed = true
-		return existing, nil
+	// Only identical retries by a still-authorized writer may replay a receipt.
+	payload, err := json.Marshal([]any{userID, docID, "page.update", newTitle, newContent, expectedVersion})
+	if err != nil {
+		return WriteReceipt{}, err
 	}
-
-	var sourceID string
-	var curVer int64
-	if err := s.db.QueryRow(`SELECT source_id, version FROM knowledge_documents WHERE id = ? AND tenant_id = ?`, docID, tenantID).Scan(&sourceID, &curVer); err != nil {
-		return WriteReceipt{}, ErrNotFound
-	}
-	if !s.hasDocumentPermission(tenantID, docID, sourceID, userID, PermWrite) {
-		return WriteReceipt{}, ErrForbidden
-	}
-	if curVer != expectedVersion {
-		return WriteReceipt{}, ErrConflict
-	}
-
+	digest := sha256Hex(string(payload))
 	tx, err := s.db.Begin()
 	if err != nil {
 		return WriteReceipt{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback()
+	var sourceID string
+	var curVer int64
+	if err := tx.QueryRow(`SELECT source_id, version FROM knowledge_documents WHERE id=? AND tenant_id=?`, docID, tenantID).Scan(&sourceID, &curVer); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return WriteReceipt{}, ErrNotFound
+		}
+		return WriteReceipt{}, err
+	}
+	if !documentAllowed(tx, tenantID, docID, sourceID, userID, PermWrite) {
+		return WriteReceipt{}, ErrForbidden
+	}
+	var existing WriteReceipt
+	var prior string
+	err = tx.QueryRow(`SELECT command_id,document_id,action,new_version,executed_at_ms,request_digest FROM knowledge_document_commands WHERE tenant_id=? AND command_id=?`, tenantID, commandID).Scan(&existing.CommandID, &existing.DocumentID, &existing.Action, &existing.NewVersion, &existing.ExecutedAt, &prior)
+	if err == nil {
+		if prior != digest {
+			return WriteReceipt{}, ErrConflict
+		}
+		existing.Replayed = true
+		return existing, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return WriteReceipt{}, err
+	}
+	if curVer != expectedVersion {
+		return WriteReceipt{}, ErrConflict
+	}
 	now := time.Now().UTC().UnixMilli()
 	nextVer := curVer + 1
 	res, err := tx.Exec(`UPDATE knowledge_documents SET title = ?, content = ?, version = ?, updated_at_ms = ? WHERE id = ? AND tenant_id = ? AND version = ?`,
@@ -582,8 +564,8 @@ func (s *Store) UpdateDocumentWithReceipt(tenantID, userID, commandID, docID, ne
 	if n, _ := res.RowsAffected(); n != 1 {
 		return WriteReceipt{}, ErrConflict
 	}
-	if _, err := tx.Exec(`INSERT INTO knowledge_write_receipts (tenant_id, command_id, document_id, action, new_version, executed_at_ms) VALUES (?, ?, ?, 'page.update', ?, ?)`,
-		tenantID, commandID, docID, nextVer, now); err != nil {
+	if _, err := tx.Exec(`INSERT INTO knowledge_document_commands (tenant_id, command_id, document_id, action, new_version, executed_at_ms, request_digest) VALUES (?, ?, ?, 'page.update', ?, ?, ?)`,
+		tenantID, commandID, docID, nextVer, now, digest); err != nil {
 		return WriteReceipt{}, err
 	}
 	if err := tx.Commit(); err != nil {

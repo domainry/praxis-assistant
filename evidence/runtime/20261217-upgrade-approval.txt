@@ -1,0 +1,85 @@
+Control backend, GOWORK=off, SQLite. Tests use simulated capacity and heartbeat input, not a live host resize.
+go test -count=1 ./...
+ok  	github.com/domainry/praxis-control/cmd/runtime	0.037s
+ok  	github.com/domainry/praxis-control/internal/composition	0.070s
+ok  	github.com/domainry/praxis-control/internal/composition/controlcommands	0.015s
+ok  	github.com/domainry/praxis-control/internal/composition/databasehost	0.033s
+ok  	github.com/domainry/praxis-control/internal/composition/gitdiscovery	0.016s
+ok  	github.com/domainry/praxis-control/internal/composition/guardclient	0.019s
+ok  	github.com/domainry/praxis-control/internal/composition/identityclient	0.030s
+ok  	github.com/domainry/praxis-control/internal/composition/noderegistry	0.021s
+ok  	github.com/domainry/praxis-control/internal/composition/relayconnections	0.018s
+ok  	github.com/domainry/praxis-control/internal/composition/runtimeconfiguration	0.017s
+ok  	github.com/domainry/praxis-control/internal/composition/runtimeconnections	0.071s
+ok  	github.com/domainry/praxis-control/internal/composition/runtimecontrol	0.016s
+ok  	github.com/domainry/praxis-control/internal/composition/runtimeidentityclient	0.015s
+ok  	github.com/domainry/praxis-control/internal/composition/usageclient	0.023s
+ok  	github.com/domainry/praxis-control/internal/domain/githubgov	0.011s
+ok  	github.com/domainry/praxis-control/internal/domain/runtimecontrol	0.016s
+ok  	github.com/domainry/praxis-control/internal/handlers/runtimecontrol	0.023s
+ok  	github.com/domainry/praxis-control/internal/httpapi	0.039s
+ok  	github.com/domainry/praxis-control/internal/httpapi/artifactupload	0.022s
+ok  	github.com/domainry/praxis-control/internal/httpapi/browseridentity	0.021s
+ok  	github.com/domainry/praxis-control/internal/httpapi/controlmonitoring	0.027s
+ok  	github.com/domainry/praxis-control/internal/httpapi/conversation	0.024s
+ok  	github.com/domainry/praxis-control/internal/httpapi/frontendmodule	0.033s
+ok  	github.com/domainry/praxis-control/internal/httpapi/runtimecontrol	0.062s
+ok  	github.com/domainry/praxis-control/internal/httpapi/tracecontext	0.017s
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/controlmonitoring	0.015s
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/githubgov	0.562s
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol	0.763s
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol/kubernetesdriver	0.031s
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol/localdockerdriver	0.020s
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol/netpolicy	0.010s
+go test -race -count=5 -v -run '^(TestUpgradeRuntimeIncrementalCapacityAndRollback|TestProvisionCloudAppliesApprovedUpgrade|TestHeartbeatCommitRejectsDuplicateLaunchResources|TestWorkflowEndpoint|TestPersonalRequests|TestCloudCapacityRace)$' ./internal/{runtimebindings,domain,httpapi}/runtimecontrol
+--- PASS: TestCloudCapacityRace (0.18s)
+--- PASS: TestUpgradeRuntimeIncrementalCapacityAndRollback (0.17s)
+--- PASS: TestProvisionCloudAppliesApprovedUpgrade (0.14s)
+--- PASS: TestCloudCapacityRace (0.16s)
+--- PASS: TestUpgradeRuntimeIncrementalCapacityAndRollback (0.19s)
+--- PASS: TestProvisionCloudAppliesApprovedUpgrade (0.15s)
+--- PASS: TestCloudCapacityRace (0.17s)
+--- PASS: TestUpgradeRuntimeIncrementalCapacityAndRollback (0.15s)
+--- PASS: TestProvisionCloudAppliesApprovedUpgrade (0.14s)
+--- PASS: TestCloudCapacityRace (0.16s)
+--- PASS: TestUpgradeRuntimeIncrementalCapacityAndRollback (0.17s)
+--- PASS: TestProvisionCloudAppliesApprovedUpgrade (0.15s)
+--- PASS: TestCloudCapacityRace (0.16s)
+--- PASS: TestUpgradeRuntimeIncrementalCapacityAndRollback (0.16s)
+--- PASS: TestProvisionCloudAppliesApprovedUpgrade (0.16s)
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol	3.466s
+--- PASS: TestHeartbeatCommitRejectsDuplicateLaunchResources (0.00s)
+--- PASS: TestPersonalRequests (0.00s)
+--- PASS: TestHeartbeatCommitRejectsDuplicateLaunchResources (0.00s)
+--- PASS: TestPersonalRequests (0.00s)
+--- PASS: TestHeartbeatCommitRejectsDuplicateLaunchResources (0.00s)
+--- PASS: TestPersonalRequests (0.00s)
+--- PASS: TestHeartbeatCommitRejectsDuplicateLaunchResources (0.00s)
+--- PASS: TestPersonalRequests (0.00s)
+--- PASS: TestHeartbeatCommitRejectsDuplicateLaunchResources (0.00s)
+--- PASS: TestPersonalRequests (0.00s)
+ok  	github.com/domainry/praxis-control/internal/domain/runtimecontrol	1.015s
+--- PASS: TestWorkflowEndpoint (0.00s)
+--- PASS: TestWorkflowEndpoint (0.00s)
+--- PASS: TestWorkflowEndpoint (0.00s)
+--- PASS: TestWorkflowEndpoint (0.00s)
+--- PASS: TestWorkflowEndpoint (0.00s)
+ok  	github.com/domainry/praxis-control/internal/httpapi/runtimecontrol	1.049s
+Console frontend
+
+> praxis-console-frontend@1.0.0 test
+> vitest run src/pages/WorkRequests.test.tsx src/workflow
+
+
+ RUN  v5.1.2 /Users/tiger/Projects/praxis-console/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  22 passed (22)
+   Start at  04:47:25
+   Duration  1.67s (environment 62%, import 14%, tests 13%, setup 7%, transform 3%)
+
+
+> praxis-console-frontend@1.0.0 typecheck
+> tsc --noEmit
+

@@ -1,0 +1,34 @@
+2026-12-17 Ubuntu 24.04 arm64 disposable VM, XFS + rootless Podman/crun. Go Control SQLite, Rust Node test driver, real signed approval, simulated session capability and Alpine bootstrap consumer. PRAXIS_LIMIT_DRIFT=yes.
+1d983e0b45d272caac401ff72d304d38bd7e83399d209f497025b4891ff72e63  /tmp/pr-control-limits
+214d2d280a86578f807f7462afba4e87227c5ce65d8d19f4df228737391add1f  ../praxis-node/target/aarch64-unknown-linux-musl/debug/deps/praxis_node-99f79e916a7b11d0
+        Control signed runtime.create -> Stopped, dedicated CPU 4
+        Control signed runtime.start -> Starting, dedicated CPU 4
+        CPU quota drift stopped B after 2.36s
+        Restored and verified B cpu.max=100000 100000
+        Control acknowledged signed member limit alert after lost receipt
+        Control acknowledged signed stopped observation
+    sql_pool_wire_test.go:277: Control confirmed member limit alert without disk lock
+    sql_pool_wire_test.go:284: Approved assignment projected in Control, state=stopped, cpu=1 memory=1073741824 disk=67108864
+--- PASS: TestLinuxApprovedMember (9.62s)
+Independent disk regression, PRAXIS_LIMIT_DRIFT unset
+    sql_pool_wire_test.go:149: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:149: Control event #1 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:149: Control event #2 level=0 bytes_free=67096576 inodes_free=16373 locked=false
+        Member stopped and signed pressure level 100 acknowledged
+        Member stopped and signed pressure level 0 acknowledged
+    sql_pool_wire_test.go:284: Approved assignment projected in Control, state=stopped, cpu=1 memory=1073741824 disk=67108864
+--- PASS: TestLinuxApprovedMember (13.10s)
+Mac SQLite signed wire test with synthetic limit failure, receipt loss, recovery from pending queue on reopen and stale alert rejection
+--- PASS: TestSQLitePoolNodeWire (0.23s)
+    --- PASS: TestSQLitePoolNodeWire/retirement (0.11s)
+    --- PASS: TestSQLitePoolNodeWire/approval (0.12s)
+--- PASS: TestVolumeLockIsMemberScopedAcrossNodesAndWorkspaces (0.01s)
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol	0.267s
+ok  	github.com/domainry/praxis-control/internal/composition/noderegistry	0.009s
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol	0.572s
+ok  	github.com/domainry/praxis-control/internal/httpapi/runtimecontrol	0.122s
+ok  	github.com/domainry/praxis-control/internal/handlers/runtimecontrol	0.013s
+ok  	github.com/domainry/praxis-control/internal/domain/runtimecontrol	0.009s
+test result: ok. 98 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.13s
+ Test Files  2 passed (2)
+      Tests  17 passed (17)

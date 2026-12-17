@@ -1,0 +1,15 @@
+// Appended only to the isolated federation test binary. All other hosts use
+// the normal Identity transport. The test installs the pinned TLS transport.
+package identityprovider
+
+import "net/http"
+
+type fixtureTransport struct{ next http.RoundTripper }
+
+func (f fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Scheme == "https" && req.URL.Host == "oidc-idp.example.edu" {
+		return http.DefaultTransport.RoundTrip(req)
+	}
+	return f.next.RoundTrip(req)
+}
+func init() { callbackHTTPClient.Transport = fixtureTransport{callbackHTTPClient.Transport} }

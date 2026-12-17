@@ -1,0 +1,55 @@
+{"account": "prxed820a58db4c5a4473fa8d2f", "bytes": 67108864, "cpus": [1], "gid": 1005, "memory": 268435456, "owner": "ed820a58db4c5a4473fa8d2f8748db9c4018468b9eb6fd0d57376bbca0450707", "pids": 128, "project": 1001005, "subgid": [427680, 493216], "subuid": [427680, 493216], "uid": 1005, "uuid": "6957b9b1-99d3-421b-b87d-de8b09a411fd"}
+{"account": "prxed820a58db4c5a4473fa8d2f", "bytes": 67108864, "cpus": [1], "gid": 1005, "memory": 268435456, "owner": "ed820a58db4c5a4473fa8d2f8748db9c4018468b9eb6fd0d57376bbca0450707", "pids": 128, "project": 1001005, "subgid": [427680, 493216], "subuid": [427680, 493216], "uid": 1005, "uuid": "6957b9b1-99d3-421b-b87d-de8b09a411fd"}
+binding missing or changed; refusing to recreate or resize
+requested CPUs reserved by another member
+Error: member entitlement mismatch
+Error: memory quota drift
+Getting image source signatures
+Copying blob sha256:fea5b91588ca539ff8a89d7d5df6c6d65d6ab7bd89145ba57f32c302cf02ffbe
+Copying config sha256:062964a69725bb96611dae2ac911a5a1ab3f8d32fe6f096f267d77f09e55a99c
+Writing manifest to image destination
+Loaded image: docker.io/library/alpine:3.22
+{"account": "prxa394800f6440b489a90998e6", "bytes": 67108864, "cpus": [2], "gid": 1006, "memory": 268435456, "owner": "a394800f6440b489a90998e650751d654a4addea5d39ab35369a377b64b10bc9", "pids": 128, "project": 1001006, "subgid": [493216, 558752], "subuid": [493216, 558752], "uid": 1006, "uuid": "6957b9b1-99d3-421b-b87d-de8b09a411fd"}
+{"account": "prxa394800f6440b489a90998e6", "bytes": 67108864, "cpus": [2], "gid": 1006, "memory": 268435456, "owner": "a394800f6440b489a90998e650751d654a4addea5d39ab35369a377b64b10bc9", "pids": 128, "project": 1001006, "subgid": [493216, 558752], "subuid": [493216, 558752], "uid": 1006, "uuid": "6957b9b1-99d3-421b-b87d-de8b09a411fd"}
+binding missing or changed; refusing to recreate or resize
+requested CPUs reserved by another member
+Error: member entitlement mismatch
+Error: memory quota drift
+Getting image source signatures
+Copying blob sha256:fea5b91588ca539ff8a89d7d5df6c6d65d6ab7bd89145ba57f32c302cf02ffbe
+Copying config sha256:062964a69725bb96611dae2ac911a5a1ab3f8d32fe6f096f267d77f09e55a99c
+Writing manifest to image destination
+Loaded image: docker.io/library/alpine:3.22
+c839421dd220ca37648d41fa5db93372d85302f3eb5875cf3b1507759c2ae86e
+52d7fd0dc5086c53e00a9d0d6a593cdfb548a5cc6bf924576403d9dc0cf22f16
+uid=1005 cpu=1 quota=100000 100000 memory=134217728 swap=0 pids=32
+uid=1006 cpu=2 quota=100000 100000 memory=134217728 swap=0 pids=32
+uid=1006 two CPU workers used 3996241 us over 4165079 us
+uid=1005 two CPU workers used 3999343 us over 4164812 us
+32+0 records in
+32+0 records out
+33554432 bytes (32.0MB) copied, 0.014275 seconds, 2.2GB/s
+dd: error writing '/home/praxis/full': No space left on device
+32+0 records in
+31+0 records out
+33488896 bytes (31.9MB) copied, 0.020412 seconds, 1.5GB/s
+2+0 records in
+2+0 records out
+2097152 bytes (2.0MB) copied, 0.000770 seconds, 2.5GB/s
+#0                   8          0          0     00 [--------]
+#1001005         65484          0      65536     00 [--------]
+#1001006          2048          0      65536     00 [--------]
+
+Killed
+oom_kill=1 peak=134217728
+time="2026-12-17T01:06:43+08:00" level=warning msg="StopSignal SIGTERM failed to stop container limits in 1 seconds, resorting to SIGKILL"
+limits
+limits
+d23e96bddd7f73418e3fd4409dd0fa5bd3f94f532a64c72694505e0ee09ea1e3
+uid=1005 cpu=1 quota=100000 100000 memory=134217728 swap=0 pids=32
+uid=1006 cpu=2 quota=100000 100000 memory=134217728 swap=0 pids=32
+limits
+limits
+limits
+limits
+Verified distinct rootless accounts, cgroup v2 limits, shared per-user XFS quota, independent writes and persistence after container recreation

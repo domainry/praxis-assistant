@@ -1,0 +1,37 @@
+Praxis Runtime host firewall installed
+Created symlink /etc/systemd/system/sockets.target.wants/praxis-member.socket → /etc/systemd/system/praxis-member.socket.
+
+running 1 test
+Preflight XFS, member gate and host firewall passed. Wrong node rejected.
+create -> Stopped
+create -> Stopped
+start -> Starting
+inspect -> Starting
+XFS pressure 80% -> Starting
+XFS pressure 90% -> Starting
+XFS write rejected: ENOSPC
+XFS pressure 100% -> Stopped
+XFS pressure 100% -> Stopped
+XFS pressure 0% -> Stopped
+Restart blocked at full and 96%. Four distinct events persisted.
+stop -> Stopped
+remove -> Deleting
+create -> Stopped
+start -> Starting
+inspect -> Starting
+XFS file creation rejected: ENOSPC
+XFS pressure 100% -> Stopped
+XFS pressure 0% -> Stopped
+Inode limit reached with bytes still available. Six distinct events persisted.
+stop -> Stopped
+remove -> Deleting
+test state::tests::member_gate_tests::signed_allocation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out; finished in 11.52s
+
+member uid=1007 workspaces/check records=25->27
+member uid=1007 runtime/check records=25->27
+member uid=1007 home/.codex/skills/example/SKILL.md records=25->27
+Node cannot read member files. Member cannot write to worker socket.
+Removed "/etc/systemd/system/sockets.target.wants/praxis-member.socket".
+Removed "/etc/systemd/system/sockets.target.wants/praxis-worker-43046ab746af99c6248d1c777b1e1d9a999c52010ba2ce1d8271a52d7f414437.socket".

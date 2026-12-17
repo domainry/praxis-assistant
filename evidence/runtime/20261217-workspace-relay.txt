@@ -1,0 +1,40 @@
+praxis-node · cargo +1.99.0 test --locked --offline
+test relay::tests::concurrent_endpoint_checks_share_only_in_flight_results ... ok
+test relay::tests::relay_path_rejects_traversal_and_non_runtime_routes ... ok
+test relay::tests::relay_ciphertext_is_direction_and_sequence_bound ... ok
+test relay::tests::relay_drops_grants_across_principal_changes_and_missing_heartbeats ... ok
+test relay::tests::relay_requires_a_matching_scoped_grant ... ok
+test relay::tests::tunnel_expiry_drops_blocked_requests_and_closes_the_writer ... ok
+test relay::tests::encrypted_relay_forwards_only_workspace_access ... ok
+test result: ok. 96 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+praxis-node · aarch64-unknown-linux-musl
+   Compiling praxis-node v0.1.1 (/Users/tiger/Projects/praxis-node)
+    Finished `dev` profile [unoptimized] target(s) in 5.02s
+praxis-code · goose acp::transport::
+test acp::transport::auth::tests::runtime_root_secret_is_not_a_temporary_access_token ... ok
+test acp::transport::auth::tests::runtime_secret_debug_is_redacted ... ok
+test acp::transport::auth::tests::temporary_access_token_is_context_and_expiry_bound ... ok
+test acp::transport::auth::tests::scoped_client_cannot_change_workspace_or_reach_control_routes ... ok
+test acp::transport::auth::tests::activity_route_accepts_exact_activity_or_control_authority_only ... ok
+test acp::transport::auth::tests::directory_access_is_scoped_and_expires ... ok
+test acp::transport::auth::tests::credential_query_keys_are_rejected_after_percent_decoding ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 2424 filtered out; finished in 0.01s
+    Checking goose v1.62.0 (/Users/tiger/Projects/praxis-code/crates/goose)
+    Checking goose-cli v1.62.0 (/Users/tiger/Projects/praxis-code/crates/goose-cli)
+    Finished `dev` profile [unoptimized] target(s) in 5.48s
+praxis-client · relay-session + enterprise
+ok 120 - cold Relay retries only the probe and reuses a verified connection
+ok 131 - directory completion warms only the matching workspace for the first session
+ok 132 - Relay refuses a missing, expired or foreign workspace grant before transport
+1..132
+# tests 132
+# suites 0
+# pass 132
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6790.353542
+praxis-sdk · go test ./...
+ok  	github.com/domainry/praxis-sdk	0.021s

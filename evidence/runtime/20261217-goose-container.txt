@@ -1,0 +1,25 @@
+praxis-identity/scripts/test-member-container.sh (local Alpine 3.22, mounted managed Goose binary, private SQLite test store, fixed test limits)
+Linux aarch64
+podman version 4.9.3
+crun version 1.14.1
+d5fb8735d8c3816ae158d5757c02724fa7ff017611b5f952a1ea232380abdd48  pr-goose
+8582cb6f05531b9de5edc654933cff070affab8abc9a06712235261453daac49  pr-identity-goose
+ccd72d4271eea62c753111a8516003f9f13cae7997b4ec2173c7b96ebd39c32f  pr-node-test
+2f66492a42c502fa5d6a79aba4c48dd13f03e152b64bf4d1137529ac6cdb575e  pr-relay
+a5159deff7a6ce38551c2e925debca1e9fb8b65a2727343c232627bc2e7e96ca  pr-sdk-test
+88740f80f03dbc80609e61706e60823417704e572b47fc87b9df536a7b73f64e  test-member-container.sh
+=== RUN   TestGooseMemberContainer
+    goose_wire_test.go:168: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:168: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:168: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:175: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:175: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:175: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:175: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:175: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (1.94s)
+PASS
+praxis-identity/backend: GOWORK=off go test ./internal/runtimebindings/runtimeidentity
+ok  	github.com/domainry/praxis-identity/internal/runtimebindings/runtimeidentity	0.048s
+praxis-sdk: GOWORK=off go test -race ./...
+ok  	github.com/domainry/praxis-sdk	1.078s

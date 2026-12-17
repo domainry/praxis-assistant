@@ -111,6 +111,12 @@ func TestK01ToK05KnowledgeSpacesSourcesPermissionsPushAndControlledWrites(t *tes
 	if err != nil || !rcpt2.Replayed || rcpt2.NewVersion != 2 {
 		t.Fatalf("K05 idempotent replay failed: %+v err=%v", rcpt2, err)
 	}
+	if _, err := store.UpdateDocumentWithReceipt("t1", "emp-editor", "cmd-edit-1", fDoc.ID, "Salary Policy v2", "Different content", fDoc.Version); err != ErrConflict {
+		t.Fatalf("reused command with different content should conflict, got %v", err)
+	}
+	if _, err := store.UpdateDocumentWithReceipt("t1", "emp-readonly", "cmd-edit-1", fDoc.ID, "Salary Policy v2", "Updated table", fDoc.Version); err != ErrForbidden {
+		t.Fatalf("read-only caller should not receive a prior receipt, got %v", err)
+	}
 	// Suggestion + editor acceptance
 	sug, err := store.CreateSuggestion("t1", "emp-readonly", fDoc.ID, "Fix typo")
 	if err != nil {

@@ -1,0 +1,19 @@
+=== RUN   TestSQLitePoolNodeWire
+=== RUN   TestSQLitePoolNodeWire/retirement
+2026/12/17 01:49:29 WARN node request rejected error="node authentication failed"
+2026/12/17 01:49:29 WARN node request rejected error="node authentication failed"
+=== RUN   TestSQLitePoolNodeWire/approval
+2026/12/17 01:49:29 WARN node request rejected error="node authentication failed"
+2026/12/17 01:49:29 WARN node request rejected error="node authentication failed"
+2026/12/17 01:49:29 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:138: Monitor-only heartbeat received no queued create or start
+2026/12/17 01:49:29 WARN node request rejected error="node authentication failed"
+2026/12/17 01:49:29 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:164: Signed volume report locked assignment, suppressed pending starts and replacement, isolated users, rejected stale recovery and replay, cleared after verified recovery
+--- PASS: TestSQLitePoolNodeWire (0.26s)
+    --- PASS: TestSQLitePoolNodeWire/retirement (0.13s)
+    --- PASS: TestSQLitePoolNodeWire/approval (0.13s)
+=== RUN   TestVolumeLockIsMemberScopedAcrossNodesAndWorkspaces
+--- PASS: TestVolumeLockIsMemberScopedAcrossNodesAndWorkspaces (0.02s)
+PASS
+ok  	github.com/domainry/praxis-control/internal/runtimebindings/runtimecontrol	0.302s

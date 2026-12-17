@@ -1,0 +1,54 @@
+Ubuntu arm64, rootless Podman + crun. Codex 0.172.0 native app-server with packaged bwrap, read-only requirements. Local TLS Responses fixture requires Skill instruction in input_text. No external model, ACP login or cross-host migration. Node proof uses alphanumeric prefix and 18 random bytes. Commands in praxis-identity/scripts/test-member-container.sh.
+ae6567321a8a345402cdc7779df436c37bd5b0d7d6f7b56f53694fb2723f2dd8  pr-node-test
+8b9eee0aa538fcca3e1980e5c054030b40cef604a196fe9c34cca76a3567d0af  pr-identity-turn
+28c24ad7fb3bf29c95cd66a12e72d2219f06170efefae8b02002ceb50e2866b9  pr-codex
+f5065eb8b9ddd9c89cac0ce79ed1aafab5841c7d9c3e73674c94724d6bf8f7c0  pr-bwrap
+2db8a9624479bdc25eb19d0678dada326b5c8fd8bd6e985cac0af26999ca0067  pr-codex-requirements.toml
+2f66492a42c502fa5d6a79aba4c48dd13f03e152b64bf4d1137529ac6cdb575e  pr-relay
+a5159deff7a6ce38551c2e925debca1e9fb8b65a2727343c232627bc2e7e96ca  pr-sdk-test
+100681b92f05eff6c7096c3d220dd39186912323b422df2f4f0ee71b34a19812  pr-goose
+
+running 1 test
+test identity::tests::connection_proof_binds_ticket_method_target_and_public_key ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 106 filtered out; finished in 0.00s
+
+=== RUN   TestGooseMemberContainer
+    goose_wire_test.go:172: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:172: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:172: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:179: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:179: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:179: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:179: Codex turn completed after replacement; local Responses fixture verified installed Skill body
+    goose_wire_test.go:179: Codex user Skill discovered in both directories after replacement, project Skill only in workspace-a, user Skill disabled after modification; workspace token cannot manage plugins
+    goose_wire_test.go:179: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:179: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (3.68s)
+PASS
+=== RUN   TestGooseMemberContainer
+    goose_wire_test.go:172: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:172: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:172: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:179: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:179: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:179: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:179: Codex turn completed after replacement; local Responses fixture verified installed Skill body
+    goose_wire_test.go:179: Codex user Skill discovered in both directories after replacement, project Skill only in workspace-a, user Skill disabled after modification; workspace token cannot manage plugins
+    goose_wire_test.go:179: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:179: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (3.51s)
+PASS
+=== RUN   TestGooseMemberContainer
+    goose_wire_test.go:172: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:172: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:172: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:179: Read back CPU quota 1, memory 256 MiB, swap 0, pids 128
+    goose_wire_test.go:179: Rootless Goose redeemed SQLite Identity bootstrap over TLS, authenticated ingress, verified principal and activity; unauthenticated principal request denied
+    goose_wire_test.go:179: Workspace created with model grant, scoped file listing allowed, wrong workspace and unauthorized control rejected
+    goose_wire_test.go:179: Codex turn completed after replacement; local Responses fixture verified installed Skill body
+    goose_wire_test.go:179: Codex user Skill discovered in both directories after replacement, project Skill only in workspace-a, user Skill disabled after modification; workspace token cannot manage plugins
+    goose_wire_test.go:179: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:179: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (3.36s)
+PASS

@@ -1,0 +1,121 @@
+Node Linux arm64 test build: cargo +1.99.0 test --locked --offline --target aarch64-unknown-linux-musl --bin praxis-node --no-run
+Ubuntu 24.04 arm64: umask 077; export TMPDIR=$(mktemp -d); ./pr-retry-test
+Private sandbox required by secure_file. Default /tmp and default umask caused directory validation errors. No production permissions changed.
+SQLite max_page_count constrained on each pooled connection. Test trigger attempts large insert for A and C. Requires code 13 on A, delivery queue available for B, no new sample from A, C recovery after fault, concurrent retries, durable event rows after reopening repository. Does not simulate host disk loss, daemon crash or live Control.
+20 / 20 SQLite FULL retries passed
+Linux aarch64
+f364c9e133b2e041b2c2cdec5ee9d7d01cc5ea6cb3dd3ebbb379637e00664a50  pr-retry-test
+
+running 109 tests
+test access::tests::generated_secret_has_full_entropy_width_and_redacted_debug ... ok
+test access::tests::persisted_secret_must_be_canonical_base64url ... ok
+test artifact_upload::tests::control_origin_rejects_injected_url_components ... ok
+test artifact_upload::tests::production_control_origin_requires_https ... ok
+test artifact_upload::tests::control_origin_rejects_infrastructure_and_public_plaintext_addresses ... ok
+test capabilities::offline_members_do_not_advertise_session_access ... ok
+test cleanup::tests::capacity_watermark_pauses_at_90_and_recovers_after_5m_below_75 ... ok
+test api::tests::monitoring_route_rejects_caller_authored_scope_and_sets_security_headers ... ok
+test api::tests::local_api_requires_exact_praxis_token_header ... ok
+test control::member_exchange::tests::member_node_wire ... ignored, started by TestMemberNodeWire in praxis-control
+test control::pool_registration_smoke ... ignored, run from Control TestSQLitePoolNodeWire with a disposable identity
+test cleanup::tests::probe_filesystems_deduplicates_same_device ... ok
+test capabilities::tests::shared_image_store_rejects_writable_or_symlink_paths ... ok
+test control::redelivery_tests::redelivery_requires_a_newer_valid_lease_for_the_same_assignment ... ok
+test data_mount::tests::require_one_writable_expected_filesystem ... ok
+test docker::cli::tests::volume_cleanup_plan_is_read_only_isolated_and_allowlisted ... ok
+test cleanup::tests::allowlist_cleanup_removes_only_verified_expired_artifacts_and_protects_user_data ... ok
+test control_commands::tests::rejects_wrong_node_sequence_expiry_and_tampering ... ok
+test docker::member_space::limit_events_distinguish_unverified_storage_from_full_volume ... ok
+test docker::tests::available_image_is_not_pulled ... ok
+test docker::tests::configured_development_services_are_the_only_additional_runtime_network_peers ... ok
+test docker::tests::docker_preflight_requires_builtin_seccomp ... ok
+test docker::tests::docker_resource_identity_is_canonical_lower_hex ... ok
+test docker::tests::docker_version_must_protect_loopback_published_ports ... ok
+test docker::tests::egress_broker_requires_an_immutable_image_and_minimal_container ... ok
+test docker::tests::missing_image_is_pulled_once ... ok
+test docker::tests::owner_volume_identity_is_stable_and_does_not_expose_the_owner_key ... ok
+test docker::tests::podman_host_requires_rootless_seccomp_crun_and_delegation ... ok
+test docker::tests::runtime_container_must_have_exactly_one_dedicated_network ... ok
+test docker::isolation::tests::development_peer_wait_is_bounded_and_stops_when_ready ... ok
+test docker::tests::runtime_create_plan_keeps_host_and_privileged_controls_out ... ok
+test docker::tests::runtime_create_plan_mounts_only_public_admission_trust ... ok
+test docker::tests::runtime_create_plan_pins_development_service_aliases ... ok
+test docker::tests::runtime_egress_proxy_uses_only_the_attached_private_broker_address ... ok
+test docker::tests::runtime_network_inspection_rejects_topology_drift ... ok
+test docker::tests::runtime_network_plan_is_dedicated_and_owned ... ok
+test docker::tests::runtime_policy_revisions_are_code_owned ... ok
+test docker::tests::runtime_ports_must_bind_only_to_loopback ... ok
+test docker::tests::runtime_publish_argument_handles_ipv4_and_ipv6_loopback ... ok
+test docker::tests::runtime_resources_must_create_real_limits ... ok
+test docker::tests::runtime_volume_config_rejects_ambiguous_options ... ok
+test docker::tests::runtime_volume_verifies_docker_options_and_owner ... ok
+test egress::ingress::member_container_wire ... ignored, run from the Linux Identity/Goose container test
+test egress::member::tests::peer_identity_and_lease_cutoff ... ignored, requires disposable Linux host with HTTPS access to example.com
+test egress::tests::authorization_scope_cannot_be_replayed_by_other_runtime_or_source ... ok
+test egress::tests::connect_parser_rejects_auth_and_destination_bypass ... ok
+test egress::tests::destination_ip_filter_rejects_metadata_private_and_reserved_networks ... ok
+test egress::tests::hostname_canonicalization_is_exact_not_suffix_wildcard ... ok
+test docker::tests::runtime_container_security_is_revalidated_from_docker_inspect ... ok
+test egress::tests::per_runtime_connection_and_byte_limits_are_enforced ... ok
+test egress::tests::policy_authorizes_exact_runtime_source_destination_and_time ... ok
+test egress::tests::policy_rejects_unknown_duplicate_and_unsafe_configuration ... ok
+test egress::tests::public_policy_mode_accepts_read_only_config_map_file_only ... ok
+test egress::tests::stale_or_future_policy_does_not_disable_other_runtime_entries ... ok
+test egress::tests::tunnel_copy_stops_before_forwarding_bytes_beyond_budget ... ok
+test egress_security::tests::event_debug_and_storage_fields_never_contain_raw_scope ... ok
+test control::member_exchange::tests::member_request_rejects_stale_or_changed_bindings ... ok
+test egress_security::tests::firewall_totals_create_only_monotonic_aggregate_denial_events ... ok
+test host_firewall::tests::accepts_current_root_firewall_attestation ... ok
+test host_firewall::tests::rejects_forged_or_ambiguous_firewall_attestation ... ok
+test host_firewall::tests::rejects_stale_or_unprotected_firewall_attestation ... ok
+test host_firewall::tests::root_helper_blocks_host_and_cross_bridge_traffic_before_attesting ... ok
+test identity::tests::connection_proof_binds_ticket_method_target_and_public_key ... ok
+test monitoring::runtime_samples::only_runtime_series_are_collected ... ok
+test monitoring::tests::capacity_growth_and_exhaustion_eta_never_fabricate_unknown_or_unlimited_values ... ok
+test monitoring::tests::descriptor_hash_is_stable_and_lowercase ... ok
+test monitoring::tests::queue_observation_preserves_unknown_not_configured_and_typed_drain_fields ... ok
+test monitoring::tests::recorder_keeps_only_bounded_non_identifying_facts ... ok
+test docker::cli::tests::concurrent_pulls_for_same_digest_deduplicate_to_one ... ok
+test network_policy::tests::infrastructure_and_translation_addresses_are_always_forbidden ... ok
+test network_policy::tests::private_policy_rejects_public_and_accepts_private_or_loopback ... ok
+test relay::tests::concurrent_endpoint_checks_share_only_in_flight_results ... ok
+test relay::tests::encrypted_relay_forwards_only_workspace_access ... ok
+test relay::tests::member_relay_wire ... ignored, requires the SDK member wire runner and a loopback Relay
+test relay::tests::relay_ciphertext_is_direction_and_sequence_bound ... ok
+test relay::tests::relay_drops_grants_across_principal_changes_and_missing_heartbeats ... ok
+test relay::tests::relay_path_rejects_traversal_and_non_runtime_routes ... ok
+test relay::tests::relay_requires_a_matching_scoped_grant ... ok
+test relay::tests::tunnel_expiry_drops_blocked_requests_and_closes_the_writer ... ok
+test runtime_gateway::tests::target_is_fixed_to_runtime_service_and_namespace ... ok
+test runtime_gateway::tests::target_rejects_scope_path_and_query_bypass ... ok
+test runtime_proxy::tests::allowed_runtime_path_restricts_to_praxis_v1_and_health ... ok
+test runtime_proxy::tests::preserves_per_request_credentials_and_removes_framing ... ok
+test runtime_proxy::tests::repeated_health_requests_reuse_loopback_pipe ... ignored, requires a running local test Runtime
+test secure_file::tests::private_directory_rejects_symlink_and_broad_permissions ... ok
+test secure_file::tests::private_file_rejects_symlink_and_unsafe_permissions ... ok
+test egress_security::tests::journal_persists_only_node_runtime_and_destination_digests ... ok
+test monitoring::tests::snapshot_contains_only_aggregate_low_sensitivity_facts ... ok
+test secure_file::tests::private_file_round_trip_and_permissions ... ok
+test secure_file::tests::public_file_allows_read_only_sharing_but_rejects_writes ... ok
+test docker::config::pool_tests::pool_pins_identity_separately_from_general_egress ... ok
+test state::cgroup::tests::reads_per_runtime_cgroup_cpu_memory_oom_and_io_usage ... ok
+test state::member_accounts::tests::member_accounts_have_disjoint_uids_subuids_and_xfs_projects ... ok
+test state::member_audit::tests::requires_unique_unprivileged_local_member ... ok
+test state::space::tests::space_thresholds_and_recovery ... ok
+test egress::tests::managed_policy_contains_no_runtime_secret_or_untrusted_tenant_label ... ok
+test state::tests::capacity_rejects_fractional_cpu_memory_disk_and_overflow ... ok
+test secure_file::tests::private_file_replacement_is_atomic_and_keeps_permissions ... ok
+test state::tests::member_gate_tests::signed_allocation ... ignored, only with a disposable Linux host running the member gate
+test state::cgroup::tests::rejects_drift_and_missing_controllers ... ok
+test state::tests::encryption_key_is_private_and_rejects_unsafe_files ... ok
+test state::tests::owner_volume_tracking_distinguishes_first_create_from_missing_volume ... ok
+test state::tests::only_newer_owner_fence_retires_unacknowledged_limit_events ... ok
+test state::tests::concurrent_node_state_writes_preserve_isolation_and_consistency ... ok
+test tests::production_control_managed_nodes_require_the_linux_firewall_boundary ... ok
+test state::tests::space_pressure_locks_at_100_and_unlocks_with_hysteresis ... ok
+test state::tests::limit_reporter_retries_stopped_members_after_sqlite_write_failure ... ok
+test state::tests::upgrade_reservation_allocates_incrementally_and_rolls_back_on_shortage ... ok
+test state::tests::state_round_trips_and_rejects_stale_or_conflicting_leases ... ok
+
+test result: ok. 102 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.20s
+

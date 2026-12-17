@@ -33,7 +33,7 @@ func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
 				return
 			}
 			body.TenantID = tenant
-			if body.Kind == knowledge.SpaceKindPersonal && body.OwnerUserID == "" {
+			if body.Kind == knowledge.SpaceKindPersonal {
 				body.OwnerUserID = user
 			}
 			saved, err := kStore.CreateSpace(body)
@@ -63,7 +63,7 @@ func registerEnterpriseKnowledgeRoutes(mux *http.ServeMux) {
 				return
 			}
 			body.TenantID = tenant
-			if body.Kind == knowledge.SourceKindPersonal && body.OwnerUserID == "" {
+			if body.Kind == knowledge.SourceKindPersonal {
 				body.OwnerUserID = user
 			}
 			saved, err := kStore.CreateSource(body)

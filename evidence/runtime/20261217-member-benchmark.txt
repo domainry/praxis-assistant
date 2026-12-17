@@ -1,0 +1,110 @@
+Ubuntu ARM64. Cached Alpine 3.22, mounted Goose, 1 vCPU / 256 MiB / 128 PIDs. Rootless Podman, no container network. Test-issued approval/registration. Local TLS, Relay and SQLite. Control/Guard/Codex enabled. Excludes SSH, UI, scheduling, teardown and remote cloud storage.
+Linux aarch64
+podman version 4.9.3
+crun version 1.14.1
+0f75c30fadeb9458e5c4acd56bb669e2d1d37c88c0f7200a0c8d18bd6dd642f4  pr-identity-turn
+0d65120949f03ac7e49c007cbd83bf70cc5b2d571953ed803a3f7aa1c29c9fee  pr-guard-sdk
+f59bbb8139e094ad78904cc432ff8549af542baa46980119ac8d9ac3d3d2f933  pr-ctrl-wire
+e4ec0d345d9a792c7308c5c1bd5aaa4a32fcea8817156a96c623dc3f66ac14b3  pr-real-node
+100681b92f05eff6c7096c3d220dd39186912323b422df2f4f0ee71b34a19812  pr-goose
+2f66492a42c502fa5d6a79aba4c48dd13f03e152b64bf4d1137529ac6cdb575e  pr-relay
+1 create.podman_us 205714
+1 create.delivered_us 482226
+1 create.authenticated_us 805842
+1 create.files_us 865584
+1 create.shell_us 1014160
+1 create.memory_bytes 80957440
+1 create.cpu_us 200011
+1 replace.podman_us 78997
+1 replace.delivered_us 287265
+1 replace.authenticated_us 466166
+1 replace.files_us 478440
+1 replace.shell_us 622531
+1 replace.memory_bytes 6164480
+1 replace.cpu_us 137258
+1 relay.first_us 48350
+1 relay.read_us 12331 15206 13048 12243 13160 12304 13159 16504 100132 13962 12439 12130 12328 12240 11970 13176 12039 11803 12131 12235
+2 create.podman_us 196056
+2 create.delivered_us 448589
+2 create.authenticated_us 694101
+2 create.files_us 725063
+2 create.shell_us 839386
+2 create.memory_bytes 6713344
+2 create.cpu_us 130319
+2 replace.podman_us 86648
+2 replace.delivered_us 324969
+2 replace.authenticated_us 478661
+2 replace.files_us 490464
+2 replace.shell_us 606658
+2 replace.memory_bytes 6053888
+2 replace.cpu_us 135076
+2 relay.first_us 72066
+2 relay.read_us 13429 13673 14279 15957 17496 13726 14329 15217 14025 14477 13564 14430 13651 15385 13380 14251 13007 12985 12735 14372
+3 create.podman_us 75247
+3 create.delivered_us 287316
+3 create.authenticated_us 415673
+3 create.files_us 448450
+3 create.shell_us 550024
+3 create.memory_bytes 6782976
+3 create.cpu_us 133192
+3 replace.podman_us 89788
+3 replace.delivered_us 440055
+3 replace.authenticated_us 593636
+3 replace.files_us 605615
+3 replace.shell_us 708972
+3 replace.memory_bytes 6103040
+3 replace.cpu_us 150604
+3 relay.first_us 42281
+3 relay.read_us 13077 12222 13265 12451 12332 12521 12143 14621 12569 12709 13370 12585 13322 12391 12591 12994 12296 12441 12683 12219
+4 create.podman_us 88275
+4 create.delivered_us 290408
+4 create.authenticated_us 500620
+4 create.files_us 538744
+4 create.shell_us 693269
+4 create.memory_bytes 6500352
+4 create.cpu_us 136242
+4 replace.podman_us 116788
+4 replace.delivered_us 387865
+4 replace.authenticated_us 658936
+4 replace.files_us 677631
+4 replace.shell_us 869400
+4 replace.memory_bytes 6225920
+4 replace.cpu_us 273766
+4 relay.first_us 52032
+4 relay.read_us 15018 13507 13201 14654 12897 12502 12440 13259 13862 12564 15823 13918 13938 13062 15166 14390 13706 12644 12671 13696
+5 create.podman_us 71118
+5 create.delivered_us 241768
+5 create.authenticated_us 444208
+5 create.files_us 479205
+5 create.shell_us 593934
+5 create.memory_bytes 6713344
+5 create.cpu_us 128764
+5 replace.podman_us 81863
+5 replace.delivered_us 289040
+5 replace.authenticated_us 451918
+5 replace.files_us 462188
+5 replace.shell_us 591992
+5 replace.memory_bytes 6111232
+5 replace.cpu_us 160599
+5 relay.first_us 60894
+5 relay.read_us 12955 14093 12973 12870 12696 13053 11599 13440 12610 11623 12222 12292 12180 12425 12408 17001 16325 12661 15041 13734
+Cached image. Cumulative start times from Podman invocation. Shell via podman exec.
+CPU and memory are cgroup usage at shell probe, not host overhead or steady RSS.
+Relay first read includes Node tunnel launch. Warm reads are sequential.
+metric unit n min median p95(nearest-rank,n>=20) max
+create.podman ms 5 71.118 88.275 - 205.714
+create.delivered ms 5 241.768 290.408 - 482.226
+create.authenticated ms 5 415.673 500.620 - 805.842
+create.files ms 5 448.450 538.744 - 865.584
+create.shell ms 5 550.024 693.269 - 1014.160
+create.memory MiB 5 6.199 6.402 - 77.207
+create.cpu ms 5 128.764 133.192 - 200.011
+replace.podman ms 5 78.997 86.648 - 116.788
+replace.delivered ms 5 287.265 324.969 - 440.055
+replace.authenticated ms 5 451.918 478.661 - 658.936
+replace.files ms 5 462.188 490.464 - 677.631
+replace.shell ms 5 591.992 622.531 - 869.400
+replace.memory MiB 5 5.773 5.828 - 5.938
+replace.cpu ms 5 135.076 150.604 - 273.766
+relay.first ms 5 42.281 52.032 - 72.066
+relay.read ms 100 11.599 13.050 15.957 100.132

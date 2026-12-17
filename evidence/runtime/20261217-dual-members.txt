@@ -1,0 +1,81 @@
+2026-12-17 Ubuntu 24.04 arm64 disposable VM. Two signed test assignments, one Node SQLite DB, two rootless Podman accounts. Alpine test consumer. No Control or cloud identity in this run.
+Both users have a separate 64 MiB XFS project. Only A fills disk. CPU load concurrent, memory pressure applied in turn. slice_peak is cumulative for each user slice, not reset before the run.
+6.8.0-155-generic
+podman version 4.9.3
+crun version 1.14.1
+Memory cgroup out of memory: Killed process 27685 (dd) total-vm:329356kB, anon-rss:253696kB, file-rss:128kB, shmem-rss:0kB, UID:1007 pgtables:540kB oom_score_adj:0
+Memory cgroup out of memory: Killed process 27797 (dd) total-vm:1115788kB, anon-rss:1035776kB, file-rss:128kB, shmem-rss:0kB, UID:1008 pgtables:2072kB oom_score_adj:0
+32b9f4d60a49b74d068ee5ef6e6e93b1903e50a7038a84df20f569eebac6fc56  src/state/member_gate_tests.rs
+34992363f5e005eaa7d81194650f5e0f57df90e59ce5deacc8a96b6f0c69b9ec  tests/member-gate.sh
+5208c202bd47ee2fc093e902b56019b83c29778daa679fcdd8962dd533af28c9  tests/dual-members.py
+f8d832d0e4057b27ce4f5349a05abb211586cd647a7b6b8b06f34a6d3c90f2b0  tests/member-pressure.py
+40370b894f9f1dbf52f46c5571067383e9a170c5c35d3d65478e40dfd6c9c2a6  target/aarch64-unknown-linux-musl/debug/deps/praxis_node-99f79e916a7b11d0
+running 1 test
+Preflight XFS, member gate and host firewall passed. Wrong node rejected.
+Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+All three persistent directories spend the same 64 MiB XFS quota
+Temporary writes charged to member memory, XFS free blocks unchanged
+Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+member uid=1007 CPU=3 quota=100000/100000 memory=268435456 swap=0 pids=128 burst=0
+member uid=1008 CPU=4 quota=100000/100000 memory=1073741824 swap=0 pids=128 burst=0
+Both host member accounts denied read access to the peer fixture
+uid=1007 elapsed=5.13s charged=5.03 CPU seconds
+uid=1008 elapsed=5.13s charged=5.04 CPU seconds
+member uid=1007 CPU=3 quota=100000/100000 memory=268435456 swap=0 pids=128 burst=0
+uid=1007 memory pressure kills=[target,peer]=[1, 0] slice_peak=268439552 peer_writes=1
+member uid=1008 CPU=4 quota=100000/100000 memory=1073741824 swap=0 pids=128 burst=0
+uid=1008 memory pressure kills=[target,peer]=[1, 0] slice_peak=1073741824 peer_writes=2
+XFS write rejected: ENOSPC
+member A stopped on disk exhaustion, peer writes=6
+Node persisted disk lock and recovery only for member A
+Node stopped only the exhausted member, both resource reservations retained
+test state::tests::member_gate_tests::signed_allocation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 16.55s
+Single member regression
+running 1 test
+Preflight XFS, member gate and host firewall passed. Wrong node rejected.
+create -> Stopped
+create -> Stopped
+Substituted identity rejected before container start
+Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+Repeated start accepted existing receipt without reissuing bootstrap
+start -> Starting
+inspect -> Starting
+Periodic check observed 80% after 52 ms
+XFS pressure 80% -> Starting
+Periodic check observed 90% after 2000 ms
+XFS pressure 90% -> Starting
+XFS write rejected: ENOSPC
+Periodic check observed 100% after 2211 ms
+XFS pressure 100% -> Stopped
+Partial release rechecked with lock retained
+XFS pressure 100% -> Stopped
+Periodic check observed 0% after 197 ms
+XFS pressure 0% -> Stopped
+Restart blocked at full and 96%. Four distinct events persisted.
+stop -> Stopped
+remove -> Deleting
+create -> Stopped
+Alpine consumer verified read-only admission keys, owner, runtime and mode 0600; deleted the bootstrap
+start -> Starting
+inspect -> Starting
+XFS file creation rejected: ENOSPC
+Periodic check observed 100% after 283 ms
+XFS pressure 100% -> Stopped
+Periodic check observed 0% after 1197 ms
+XFS pressure 0% -> Stopped
+Inode limit reached with bytes still available. Six distinct events persisted.
+stop -> Stopped
+remove -> Deleting
+test state::tests::member_gate_tests::signed_allocation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 18.47s
+
+Member store verified after create and restart
+member uid=1007 workspaces/check records=65->67
+member uid=1007 runtime/check records=65->67
+member uid=1007 home/.codex/skills/example/SKILL.md records=65->67
+Node cannot read member files. Member cannot write to worker socket.
+Local Node test suite
+test result: ok. 98 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.14s

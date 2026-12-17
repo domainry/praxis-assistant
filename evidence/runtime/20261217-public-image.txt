@@ -1,0 +1,70 @@
+=== RUN   TestLinuxPoolPressure
+2026/12/17 01:59:12 WARN node request rejected error="node authentication failed"
+    sql_pool_wire_test.go:136: Control event #1 level=80 bytes_free=12210176 inodes_free=16373 locked=false
+    sql_pool_wire_test.go:136: Control event #2 level=90 bytes_free=5656576 inodes_free=16373 locked=false
+    sql_pool_wire_test.go:136: Control event #3 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #3 level=100 bytes_free=0 inodes_free=16373 locked=true
+    sql_pool_wire_test.go:136: Control event #4 level=0 bytes_free=66277376 inodes_free=16373 locked=false
+    sql_pool_wire_test.go:136: Control event #5 level=100 bytes_free=66502656 inodes_free=0 locked=true
+    sql_pool_wire_test.go:136: Control event #6 level=0 bytes_free=67096576 inodes_free=16373 locked=false
+    sql_pool_wire_test.go:184: digest already published under another name
+        Member and Node cannot write published image. Conflicting reference rejected.
+        Deleted: 3b04752da8130a4c13f5c5dd074064dab108a6757ca454d41b91fc80c3bcacfd
+        Removed disposable member image before first create
+        Praxis Runtime host firewall installed
+        Created symlink /etc/systemd/system/sockets.target.wants/praxis-member.socket → /etc/systemd/system/praxis-member.socket.
+
+        running 1 test
+        Preflight XFS, member gate and host firewall passed. Wrong node rejected.
+        create -> Stopped
+        create -> Stopped
+        start -> Starting
+        inspect -> Starting
+        Periodic check observed 80% after 57 ms
+        XFS pressure 80% -> Starting
+        Periodic check observed 90% after 1978 ms
+        XFS pressure 90% -> Starting
+        XFS write rejected: ENOSPC
+        Periodic check observed 100% after 2292 ms
+        XFS pressure 100% -> Stopped
+        Reopened SQLite with lock and retried the same event after lost receipt
+        Partial release rechecked with lock retained
+        XFS pressure 100% -> Stopped
+        Periodic check observed 0% after 392 ms
+        XFS pressure 0% -> Stopped
+        Restart blocked at full and 96%. Four distinct events persisted.
+        stop -> Stopped
+        remove -> Deleting
+        create -> Stopped
+        start -> Starting
+        inspect -> Starting
+        XFS file creation rejected: ENOSPC
+        Periodic check observed 100% after 266 ms
+        XFS pressure 100% -> Stopped
+        Periodic check observed 0% after 697 ms
+        XFS pressure 0% -> Stopped
+        Inode limit reached with bytes still available. Six distinct events persisted.
+        stop -> Stopped
+        remove -> Deleting
+        test state::tests::member_gate_tests::signed_allocation ... ok
+
+        test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out; finished in 15.38s
+
+        Member store verified after create and restart
+        member uid=1007 workspaces/check records=36->38
+        member uid=1007 runtime/check records=36->38
+        member uid=1007 home/.codex/skills/example/SKILL.md records=36->38
+        Node cannot read member files. Member cannot write to worker socket.
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-member.socket".
+        Removed "/etc/systemd/system/sockets.target.wants/praxis-worker-43046ab746af99c6248d1c777b1e1d9a999c52010ba2ce1d8271a52d7f414437.socket".
+--- PASS: TestLinuxPoolPressure (17.06s)
+PASS
+test_corrupt_source_never_visible (__main__.Images.test_corrupt_source_never_visible) ... ok
+test_removed_source_blocks_start (__main__.Images.test_removed_source_blocks_start) ... ok
+test_tampered_public_layer_cannot_import (__main__.Images.test_tampered_public_layer_cannot_import) ... ok
+test_unrelated_blobs_excluded_and_source_bound (__main__.Images.test_unrelated_blobs_excluded_and_source_bound) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.013s
+
+OK

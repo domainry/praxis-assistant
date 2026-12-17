@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -73,7 +74,15 @@ func (c *HTTPRemoteSourceConnector) FetchSnapshot(ctx context.Context, source Kn
 		HasMore    bool                      `json:"has_more"`
 		Incomplete bool                      `json:"incomplete"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 10<<20)).Decode(&payload); err != nil {
+	const maxBytes = 10 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBytes {
+		return nil, errors.New("snapshot exceeds size limit")
+	}
+	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("decode remote source snapshot: %w", err)
 	}
 	// K01: Reject missing/null documents array or incomplete pagination so existing documents are NEVER wiped!
@@ -133,75 +142,88 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 	}
 	// K03: Personal spaces/sources MUST NOT accept enterprise remote sync!
 	var spaceKind string
-	_ = s.db.QueryRow(`SELECT kind FROM knowledge_spaces WHERE id = ? AND tenant_id = ?`, src.SpaceID, tenantID).Scan(&spaceKind)
+	if src.Status != "active" || s.db.QueryRow(`SELECT kind FROM knowledge_spaces WHERE id = ? AND tenant_id = ? AND status='active'`, src.SpaceID, tenantID).Scan(&spaceKind) != nil {
+		return SourceScanStatus{}, ErrForbidden
+	}
 	if src.Kind == SourceKindPersonal || spaceKind == SpaceKindPersonal {
 		return SourceScanStatus{}, ErrForbidden
 	}
 	now := time.Now().UTC().UnixMilli()
-	_, _ = s.db.Exec(`INSERT INTO knowledge_source_scans (source_id, tenant_id, status, chunk_size, chunk_overlap, scanned_count, last_error, last_scanned_at_ms)
+	_, err = s.db.Exec(`INSERT INTO knowledge_source_scans (source_id, tenant_id, status, chunk_size, chunk_overlap, scanned_count, last_error, last_scanned_at_ms)
 		VALUES (?, ?, 'scanning', ?, ?, 0, '', ?)
 		ON CONFLICT(source_id) DO UPDATE SET status='scanning', chunk_size=excluded.chunk_size, chunk_overlap=excluded.chunk_overlap, last_error='', last_scanned_at_ms=excluded.last_scanned_at_ms`,
 		sourceID, tenantID, chunkSize, chunkOverlap, now)
 
-	if connector == nil {
-		errMsg := "remote source connector is not configured"
-		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, errMsg, now, sourceID)
-		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-		return st, errors.New(errMsg)
-	}
-
-	docs, syncErr := connector.FetchSnapshot(ctx, src)
-	if syncErr != nil {
-		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, syncErr.Error(), now, sourceID)
-		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-		return st, syncErr
-	}
-
-	// K02: Atomically sync documents, per-document ACLs, AND remove documents absent from the full snapshot in ONE transaction!
-	tx, err := s.db.Begin()
 	if err != nil {
-		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-		return st, err
+		return SourceScanStatus{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
 
+	var docs []RemoteDocumentSnapshot
+	if connector == nil {
+		err = errors.New("remote source connector is not configured")
+	} else {
+		docs, err = connector.FetchSnapshot(ctx, src)
+	}
+	if err == nil {
+		err = validateSnapshot(docs)
+	}
+	if err == nil {
+		err = s.applySnapshot(ctx, src, docs)
+	}
+	if err != nil {
+		_, statusErr := s.db.Exec(`UPDATE knowledge_source_scans SET status='failed',last_error=?,last_scanned_at_ms=? WHERE tenant_id=? AND source_id=?`, err.Error(), time.Now().UnixMilli(), tenantID, sourceID)
+		st, readErr := s.GetSourceScanStatus(tenantID, sourceID)
+		return st, errors.Join(err, statusErr, readErr)
+	}
+	return s.GetSourceScanStatus(tenantID, sourceID)
+}
+
+// Commit the snapshot, its permissions and success status together.
+func (s *Store) applySnapshot(ctx context.Context, src KnowledgeSource, docs []RemoteDocumentSnapshot) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	sourceID, tenantID := src.ID, src.TenantID
+	now := time.Now().UnixMilli()
+	var active bool
+	if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM knowledge_sources src JOIN knowledge_spaces sp ON sp.id=src.space_id AND sp.tenant_id=src.tenant_id WHERE src.tenant_id=? AND src.id=? AND src.status='active' AND sp.status='active' AND src.kind!='personal' AND sp.kind!='personal')`, tenantID, sourceID).Scan(&active); err != nil {
+		return err
+	}
+	if !active {
+		return ErrForbidden
+	}
 	seenDocIDs := make(map[string]struct{}, len(docs))
 	for _, doc := range docs {
 		var docID string
 		var ver int64
 		qErr := tx.QueryRow(`SELECT id, version FROM knowledge_documents WHERE tenant_id = ? AND source_id = ? AND external_doc_id = ?`,
 			tenantID, sourceID, doc.ExternalDocID).Scan(&docID, &ver)
-		if qErr != nil {
+		if qErr != nil && !errors.Is(qErr, sql.ErrNoRows) {
+			return qErr
+		}
+		if errors.Is(qErr, sql.ErrNoRows) {
 			docID = newID("kdoc")
 			if _, err := tx.Exec(`
 				INSERT INTO knowledge_documents (id, tenant_id, space_id, source_id, external_doc_id, title, content, archived, version, updated_at_ms)
 				VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
 			`, docID, tenantID, src.SpaceID, sourceID, doc.ExternalDocID, doc.Title, doc.Content, now); err != nil {
-				_ = tx.Rollback()
-				_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-				st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-				return st, err
+				return err
 			}
 		} else {
 			if _, err := tx.Exec(`
 				UPDATE knowledge_documents SET title = ?, content = ?, archived = 0, version = ?, updated_at_ms = ?
 				WHERE id = ? AND tenant_id = ?
 			`, doc.Title, doc.Content, ver+1, now, docID, tenantID); err != nil {
-				_ = tx.Rollback()
-				_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-				st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-				return st, err
+				return err
 			}
 		}
 		seenDocIDs[docID] = struct{}{}
 
 		// Replace per-document ACL atomically — ANY error rolls back the entire sync and fails!
 		if _, err := tx.Exec(`DELETE FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, docID); err != nil {
-			_ = tx.Rollback()
-			_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-			return st, err
+			return err
 		}
 		// K02: Normalize allowed_users FIRST (trim & drop blanks) BEFORE deciding empty vs populated!
 		cleanAllowed := make([]string, 0, len(doc.AllowedUsers))
@@ -217,19 +239,13 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 		if len(cleanAllowed) == 0 {
 			if _, err := tx.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, '__acl_empty__', 'none')`,
 				tenantID, docID); err != nil {
-				_ = tx.Rollback()
-				_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-				st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-				return st, err
+				return err
 			}
 		} else {
 			for _, trimmed := range cleanAllowed {
 				if _, err := tx.Exec(`INSERT OR IGNORE INTO knowledge_document_permissions (tenant_id, doc_id, user_id, permission) VALUES (?, ?, ?, 'read')`,
 					tenantID, docID, trimmed); err != nil {
-					_ = tx.Rollback()
-					_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-					st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-					return st, err
+					return err
 				}
 			}
 		}
@@ -238,44 +254,56 @@ func (s *Store) SyncRemoteSource(ctx context.Context, tenantID, sourceID string,
 	// Remove documents that disappeared from this full upstream snapshot (along with their ACLs)
 	rows, err := tx.Query(`SELECT id FROM knowledge_documents WHERE tenant_id = ? AND source_id = ?`, tenantID, sourceID)
 	if err != nil {
-		_ = tx.Rollback()
-		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-		return st, err
+		return err
 	}
 	var staleDocIDs []string
 	for rows.Next() {
 		var id string
-		if rows.Scan(&id) == nil {
-			if _, ok := seenDocIDs[id]; !ok {
-				staleDocIDs = append(staleDocIDs, id)
-			}
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		if _, ok := seenDocIDs[id]; !ok {
+			staleDocIDs = append(staleDocIDs, id)
 		}
 	}
-	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
 	for _, staleID := range staleDocIDs {
 		if _, err := tx.Exec(`DELETE FROM knowledge_document_permissions WHERE tenant_id = ? AND doc_id = ?`, tenantID, staleID); err != nil {
-			_ = tx.Rollback()
-			_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-			return st, err
+			return err
 		}
 		if _, err := tx.Exec(`DELETE FROM knowledge_documents WHERE tenant_id = ? AND id = ?`, tenantID, staleID); err != nil {
-			_ = tx.Rollback()
-			_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-			st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-			return st, err
+			return err
 		}
 	}
 
-	if err := tx.Commit(); err != nil {
-		_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='failed', last_error=?, last_scanned_at_ms=? WHERE source_id=?`, err.Error(), now, sourceID)
-		st, _ := s.GetSourceScanStatus(tenantID, sourceID)
-		return st, err
+	if _, err := tx.Exec(`UPDATE knowledge_source_scans SET status='succeeded',scanned_count=?,last_error='',last_scanned_at_ms=? WHERE tenant_id=? AND source_id=?`, len(docs), time.Now().UnixMilli(), tenantID, sourceID); err != nil {
+		return err
 	}
+	return tx.Commit()
+}
 
-	doneAt := time.Now().UTC().UnixMilli()
-	_, _ = s.db.Exec(`UPDATE knowledge_source_scans SET status='succeeded', scanned_count=?, last_error='', last_scanned_at_ms=? WHERE source_id=?`,
-		len(docs), doneAt, sourceID)
-	return s.GetSourceScanStatus(tenantID, sourceID)
+// An explicit empty list is a complete snapshot. Invalid records must never
+// participate in full reconciliation, which deletes documents absent upstream.
+func validateSnapshot(docs []RemoteDocumentSnapshot) error {
+	if docs == nil {
+		return errors.New("missing snapshot documents")
+	}
+	seen := make(map[string]struct{}, len(docs))
+	for i, doc := range docs {
+		id := strings.TrimSpace(doc.ExternalDocID)
+		if id == "" || id != doc.ExternalDocID {
+			return fmt.Errorf("invalid external_doc_id at record %d", i+1)
+		}
+		if _, ok := seen[id]; ok {
+			return fmt.Errorf("duplicate external_doc_id at record %d", i+1)
+		}
+		seen[id] = struct{}{}
+	}
+	return nil
 }

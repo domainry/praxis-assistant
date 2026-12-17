@@ -1,0 +1,46 @@
+2026-12-17 | signed admission and member Relay
+1. praxis-code/scripts/test-member-admission.sh
+Temporary Guard key; real canonicalization, claims encoding, signing and Goose verification. Fixture allow decision and owner; no production policy lookup.
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.63s
+
+running 1 test
+test runtime_admission::tests::signed_admission_rejects_any_runtime_binding_change ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 295 filtered out; finished in 0.01s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/lib.rs (target/debug/deps/praxis_llm_guard-eed106fba05bcf6e)
+
+running 1 test
+Goose accepted matching owner and rejected wrong tenant, wrong user and changed content
+test service::tests::guard_member_wire ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 67 filtered out; finished in 0.02s
+
+Guard signer tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 0.00s
+Goose praxis_layer_boundaries
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+2. praxis-sdk/scripts/test-member-relay.sh
+Loopback HTTP/WS. Built Rust Relay, Node tunnel test executable, Go SDK. Temporary issuer, fixture heartbeat and Runtime. No real workbench.
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+=== RUN   TestMemberRelayWire
+    member_wire_test.go:162: SDK -> Relay -> Node -> HTTP fixture returned authenticated workspace response
+    member_wire_test.go:175: wrong signing key and cross-workspace path rejected before Runtime
+--- PASS: TestMemberRelayWire (0.10s)
+PASS
+ok  	github.com/domainry/praxis-sdk	1.115s
+SDK go test -race -count=1 ./...
+ok  	github.com/domainry/praxis-sdk	1.086s
+Node relay::tests (ignored wire test run via SDK above)
+test relay::tests::member_relay_wire ... ignored, requires the SDK member wire runner and a loopback Relay
+test relay::tests::relay_ciphertext_is_direction_and_sequence_bound ... ok
+test relay::tests::relay_requires_a_matching_scoped_grant ... ok
+test relay::tests::relay_path_rejects_traversal_and_non_runtime_routes ... ok
+test relay::tests::tunnel_expiry_drops_blocked_requests_and_closes_the_writer ... ok
+test relay::tests::concurrent_endpoint_checks_share_only_in_flight_results ... ok
+test relay::tests::relay_drops_grants_across_principal_changes_and_missing_heartbeats ... ok
+test relay::tests::encrypted_relay_forwards_only_workspace_access ... ok
+test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 93 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s

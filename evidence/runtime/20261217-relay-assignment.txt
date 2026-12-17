@@ -1,0 +1,42 @@
+Control: GOWORK=off go test -race -count=1 (packages below)
+ok  	github.com/domainry/praxis-control/internal/domain/runtimecontrol	1.026s
+ok  	github.com/domainry/praxis-control/internal/handlers/runtimecontrol	1.046s
+ok  	github.com/domainry/praxis-control/internal/composition/relayconnections	1.026s
+ok  	github.com/domainry/praxis-control/internal/composition/runtimeconnections	1.046s
+=== RUN   TestRelayAssignmentChanges
+=== RUN   TestRelayAssignmentChanges/key
+=== RUN   TestRelayAssignmentChanges/runtime-key
+=== RUN   TestRelayAssignmentChanges/fence
+=== RUN   TestRelayAssignmentChanges/owner
+=== RUN   TestRelayAssignmentChanges/profile
+=== RUN   TestRelayAssignmentChanges/authorization
+=== RUN   TestRelayAssignmentChanges/stopped
+=== RUN   TestRelayAssignmentChanges/disabled
+=== RUN   TestRelayAssignmentChanges/expired
+=== RUN   TestRelayAssignmentChanges/refresh
+=== RUN   TestRelayAssignmentChanges/during-issuance
+--- PASS: TestRelayAssignmentChanges (0.00s)
+    --- PASS: TestRelayAssignmentChanges/key (0.00s)
+    --- PASS: TestRelayAssignmentChanges/runtime-key (0.00s)
+    --- PASS: TestRelayAssignmentChanges/fence (0.00s)
+    --- PASS: TestRelayAssignmentChanges/owner (0.00s)
+    --- PASS: TestRelayAssignmentChanges/profile (0.00s)
+    --- PASS: TestRelayAssignmentChanges/authorization (0.00s)
+    --- PASS: TestRelayAssignmentChanges/stopped (0.00s)
+    --- PASS: TestRelayAssignmentChanges/disabled (0.00s)
+    --- PASS: TestRelayAssignmentChanges/expired (0.00s)
+    --- PASS: TestRelayAssignmentChanges/refresh (0.00s)
+    --- PASS: TestRelayAssignmentChanges/during-issuance (0.00s)
+PASS
+ok  	github.com/domainry/praxis-control/internal/composition/relayconnections	0.008s
+Linux member test with Control/Guard/Codex enabled. Injected registration, verified connection and workload grants. Local model fixture. No production heartbeat or cross-host WSS.
+3ba9df28708009cc1d3d5c0b587d8817393bd53e66c9ccd66ba6840c81a51e0b  pr-ctrl-wire
+bae0adde2242d168d9fcc109503dfa13d10775e89c60ef5f06f84d50894f7877  pr-identity-turn
+2f66492a42c502fa5d6a79aba4c48dd13f03e152b64bf4d1137529ac6cdb575e  pr-relay
+c24c085c5ddef629cd626f4350e4d034a1c553ca91bf1f5a40a9c1021bbacfdc  praxis_node-99f79e916a7b11d0
+    goose_wire_test.go:182: Control exchanged its workload key and issued a workspace connection with Identity-signed node and client tickets; foreign owner denied
+    goose_wire_test.go:182: Guard SQLite evaluated messages and withheld token for blocked input. SDK through Relay and Node: Goose rejected missing, foreign tenant, foreign user and changed content without advancing revision; accepted matching signed prompt and rejected replay after revision advanced
+    goose_wire_test.go:182: SDK read the original session over Relay and Node after replacement; wrong signing key and foreign workspace rejected
+    goose_wire_test.go:182: Replaced container: session, draft, personal CLI, Skill file and state recovered; tmpfs clear, old principal and workspace token rejected
+--- PASS: TestGooseMemberContainer (8.21s)
+PASS

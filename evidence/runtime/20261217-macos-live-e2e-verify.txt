@@ -1,0 +1,15 @@
+=== Praxis Live Cross-Service E2E Verification (macOS aarch64) ===
+Timestamp: 2026-12-17 09:52:23 +0800
+Control URL: http://127.0.0.1:31800
+Local Code Binary: /Users/tiger/Projects/praxis-code/target/debug/goose
+[PASS] 1. Live Identity Login + PKCE Control Token Exchange -> HTTP 200 (tenant=tenant-default, user=user-admin, token=<REDACTED>)
+[PASS] 2. Control Execution Placement -> HTTP 200 mode=cloud allowLocal=True hasCloudRuntime=True
+[PASS] 3. Live Control Personal Device Grant -> HTTP 200 grantId=pdg-c7062724... deviceId=mac-e2e-c62421
+[PASS] 4. Real `goose local-serve` Ready -> 805.6 ms (pid=18627, loopback=http://127.0.0.1:54743)
+[PASS] 5. Push Live Control Grant to Local Code -> HTTP 200
+[PASS] 6. B08 Project Boundary & Symlink Guard -> inside=200, symlink_escape=403 (blocked)
+[PASS] 7. B09c/C03 Account & Plugin Skill Isolation -> personal=allowed, plugin-approved=allowed, plugin-blocked=blocked
+[PASS] 8. JT02/JT06 Live Outbound HTTPS Long-Poll Delegated Job -> jobId=djob-9c7ae9c... replay=same_id conflict=409 status=completed hello.txt=verified
+[PASS] 9. B09b/C10 Multi-Device Attach & Live Control Revocation -> attach_2_devices=200 revoke=200 next_task=403 skills_after_revoke=403 audit_deny=recorded
+[PASS] 10. Graceful Local Code Shutdown -> HTTP 200, exit_code=0
+=== ALL 10 LIVE CROSS-SERVICE CHECKS PASSED ===
