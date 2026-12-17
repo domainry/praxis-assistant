@@ -16,7 +16,7 @@ MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 PCM_FORMAT = "pcm_s16le_16k_mono"
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "data"
 
-sys.path.insert(0, str(DEFAULT_DATA.parent / "inference"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from recorder_voice_vault import VOICEPRINT_ENCODING, VOICEPRINT_VECTOR_BYTES, VoiceprintVault, external_voiceprint_key, read_voiceprint_key
 
 ASSETS = """

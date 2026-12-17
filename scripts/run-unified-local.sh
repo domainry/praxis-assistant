@@ -32,9 +32,15 @@ fi
 if ( : </dev/tcp/"$RECORDER_INFERENCE_ADDR"/"$RECORDER_INFERENCE_PORT" ) 2>/dev/null; then
   echo "▶ [2/3] Reusing existing Python Inference Service on http://$RECORDER_INFERENCE_ADDR:$RECORDER_INFERENCE_PORT"
 else
-  echo "▶ [2/3] Starting Python Multilingual ASR & Voiceprint Inference Service on http://$RECORDER_INFERENCE_ADDR:$RECORDER_INFERENCE_PORT..."
-  "$ROOT_DIR/scripts/run-local-inference.sh" > "$ROOT_DIR/data/inference-local.log" 2>&1 &
-  STARTED_INFERENCE_PID=$!
+  INFERENCE_REPO="${PRAXIS_SPEECH_INFERENCE_DIR:-$ROOT_DIR/../praxis-speech-inference}"
+  if [[ -x "$INFERENCE_REPO/scripts/run-local.sh" ]]; then
+    echo "▶ [2/3] Starting praxis-speech-inference on http://$RECORDER_INFERENCE_ADDR:$RECORDER_INFERENCE_PORT..."
+    "$INFERENCE_REPO/scripts/run-local.sh" > "$ROOT_DIR/data/inference-local.log" 2>&1 &
+    STARTED_INFERENCE_PID=$!
+  else
+    echo "▶ [2/3] Warning: praxis-speech-inference not running and $INFERENCE_REPO/scripts/run-local.sh not found." >&2
+    echo "        Start praxis-speech-inference separately or set PRAXIS_SPEECH_INFERENCE_DIR." >&2
+  fi
 fi
 
 echo "▶ [3/3] Starting unified Praxis Runtime on http://127.0.0.1:$RUNTIME_PORT"

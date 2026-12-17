@@ -158,7 +158,7 @@ func checkInference(ctx context.Context) (asr, diarization, voiceprint Component
 		unconf := ComponentHealth{
 			Status:   "unconfigured",
 			Detail:   "未配置 RECORDER_INFERENCE_URL，录音可正常保存与回放",
-			Recovery: "设置 RECORDER_INFERENCE_URL=http://127.0.0.1:18081 并启动 ./scripts/run-local-inference.sh",
+			Recovery: "设置 RECORDER_INFERENCE_URL=http://127.0.0.1:18081 并启动独立服务 praxis-speech-inference",
 		}
 		return unconf, unconf, unconf, "", ""
 	}
@@ -173,7 +173,7 @@ func checkInference(ctx context.Context) (asr, diarization, voiceprint Component
 		fail := ComponentHealth{
 			Status:   "failed",
 			Detail:   "推理服务未启动或不可达（录音保存与回放不受影响）",
-			Recovery: "运行 ./scripts/run-local-inference.sh 后刷新状态",
+			Recovery: "在 praxis-speech-inference 中启动推理服务后刷新状态",
 		}
 		return fail, fail, fail, "", ""
 	}
@@ -194,7 +194,7 @@ func checkInference(ctx context.Context) (asr, diarization, voiceprint Component
 		fail := ComponentHealth{
 			Status:   "failed",
 			Detail:   "推理服务返回异常状态",
-			Recovery: "查看 data/inference-local.log 并重启 ./scripts/run-local-inference.sh",
+			Recovery: "查看推理服务日志并重启 praxis-speech-inference",
 		}
 		return fail, fail, fail, "", ""
 	}
