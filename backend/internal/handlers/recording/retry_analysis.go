@@ -18,7 +18,7 @@ func RetryAnalysis(ctx context.Context, caps RetryAnalysisCapabilities, request 
 	started := time.Now()
 	current, err := caps.LoadState(ctx)
 	if err != nil {
-		observability.LogBizEvent(ctx, nil, slog.LevelError, "praxis-recorder", "recording.retry.failed", map[string]any{
+		observability.LogBizEvent(ctx, nil, slog.LevelError, "praxis-assistant", "recording.retry.failed", map[string]any{
 			"worker":      worker,
 			"attempt":     request.ExpectedAttempt,
 			"stage":       "load_state",
@@ -30,7 +30,7 @@ func RetryAnalysis(ctx context.Context, caps RetryAnalysisCapabilities, request 
 	}
 	next, err := current.Requeue(request.ExpectedAttempt, worker, now)
 	if err != nil {
-		observability.LogBizEvent(ctx, nil, slog.LevelWarn, "praxis-recorder", "recording.retry.failed", map[string]any{
+		observability.LogBizEvent(ctx, nil, slog.LevelWarn, "praxis-assistant", "recording.retry.failed", map[string]any{
 			"worker":      worker,
 			"attempt":     request.ExpectedAttempt,
 			"status":      string(current.Status),
@@ -42,7 +42,7 @@ func RetryAnalysis(ctx context.Context, caps RetryAnalysisCapabilities, request 
 		return recording.AnalysisOutcome{}, err
 	}
 	if err := caps.QueueRetry(ctx, next); err != nil {
-		observability.LogBizEvent(ctx, nil, slog.LevelError, "praxis-recorder", "recording.retry.failed", map[string]any{
+		observability.LogBizEvent(ctx, nil, slog.LevelError, "praxis-assistant", "recording.retry.failed", map[string]any{
 			"worker":      worker,
 			"attempt":     request.ExpectedAttempt,
 			"status":      string(next.Status),
@@ -53,7 +53,7 @@ func RetryAnalysis(ctx context.Context, caps RetryAnalysisCapabilities, request 
 		})
 		return recording.AnalysisOutcome{}, err
 	}
-	observability.LogBizEvent(ctx, nil, slog.LevelInfo, "praxis-recorder", "recording.retry.enqueued", map[string]any{
+	observability.LogBizEvent(ctx, nil, slog.LevelInfo, "praxis-assistant", "recording.retry.enqueued", map[string]any{
 		"worker":      worker,
 		"attempt":     request.ExpectedAttempt,
 		"status":      string(next.Status),

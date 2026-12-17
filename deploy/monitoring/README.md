@@ -21,7 +21,13 @@ If the deployment platform assigns a different stable private service name,
 change this target at deployment time before installing it into Domainry
 Monitor.
 
+## Alerting rules
+
+Load `prometheus/alerts.yml` into Prometheus `rule_files` for Runtime availability, HTTP 5xx rate, and p95 latency alerts.
+
 ## Inference service
+
+The standalone Python speech inference service (`praxis-speech-inference`) now owns its own Prometheus target, metrics documentation, optional OTLP tracing configuration, and alert rules under `praxis-speech-inference/deploy/monitoring/`.
 
 The Python process serves Prometheus metrics at `GET /metrics` on its
 existing port `8000`. A native development process can be scraped over

@@ -1,0 +1,42 @@
+groups:
+  - name: praxis-assistant-runtime
+    rules:
+      - alert: PraxisAssistantRuntimeDown
+        expr: up{service_name="verdent_recorder-runtime"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: praxis-assistant
+        annotations:
+          summary: "Praxis Assistant Runtime is unreachable"
+          description: "Runtime operations metrics target {{ $labels.instance }} has been down for more than 2 minutes."
+
+      - alert: PraxisAssistantHighHTTP5xxRate
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{service_name="verdent_recorder-runtime",http_response_status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="verdent_recorder-runtime"}[5m])), 1e-6)
+          ) > 0.05
+          and sum(rate(http_server_request_duration_seconds_count{service_name="verdent_recorder-runtime"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          service: praxis-assistant
+        annotations:
+          summary: "Praxis Assistant HTTP 5xx error rate exceeded 5%"
+          description: "Runtime returned >5% HTTP 5xx responses over the last 5 minutes."
+
+      - alert: PraxisAssistantSlowHTTPRequests
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="verdent_recorder-runtime"}[5m]))
+          ) > 5
+        for: 10m
+        labels:
+          severity: warning
+          service: praxis-assistant
+        annotations:
+          summary: "Praxis Assistant HTTP p95 latency exceeded 5s"
+          description: "Overall HTTP p95 latency on Runtime has been above 5 seconds for 10 minutes."

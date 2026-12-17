@@ -11,6 +11,7 @@ import (
 	"github.com/domainry/domainry-foundation/telemetry"
 	"go.uber.org/zap"
 	"verdent.ai/verdent-recorder/backend/backend/internal/domain/recording"
+	"verdent.ai/verdent-recorder/backend/backend/internal/observability"
 )
 
 const (
@@ -40,6 +41,11 @@ func (i *Inference) newRequest(ctx context.Context, operation, url, job, content
 	request.Header.Set(inferenceCallHeader, rand.Text())
 	if id, _ := ctx.Value(inferenceRecordingKey{}).(string); id != "" {
 		request.Header.Set(recordingSessionHeader, digest("recorder-log-session-v1", id)[:32])
+	}
+	if request.Header.Get("traceparent") == "" {
+		if tc, ok := observability.HTTPTraceFromContext(ctx); ok && len(tc.TraceID) == 32 && len(tc.SpanID) == 16 {
+			request.Header.Set("traceparent", "00-"+tc.TraceID+"-"+tc.SpanID+"-01")
+		}
 	}
 	if i.token != "" {
 		request.Header.Set("Authorization", "Bearer "+i.token)
@@ -75,6 +81,6 @@ func inferenceCallFinished(request *http.Request, operation, job string, started
 		outcome = "no_result"
 	}
 	logger.Info("recording_inference_call_finished", append(fields,
-		zap.String("outcome", outcome), zap.String("error_code", failure.Code), zap.String("error_message", failure.Message),
+		zap.String("outcome", outcome), zap.String("error_code", failure.Code),
 	)...)
 }
