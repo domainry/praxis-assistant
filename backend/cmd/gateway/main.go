@@ -20,6 +20,7 @@ import (
 	"github.com/domainry/domainry-foundation/httpresponse"
 	"github.com/domainry/domainry-foundation/requestcontext"
 	"github.com/domainry/domainry-foundation/telemetry"
+	"verdent.ai/verdent-recorder/backend/backend/internal/observability"
 )
 
 const (
@@ -62,7 +63,7 @@ func run(logger *slog.Logger) error {
 	}
 	server := &http.Server{
 		Addr:              publicAddress(),
-		Handler:           handler,
+		Handler:           observability.WrapHTTP("praxis-recorder", handler),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	serverErr := make(chan error, 1)
